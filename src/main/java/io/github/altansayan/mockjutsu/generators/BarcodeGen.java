@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.time.LocalDate;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -40,7 +42,7 @@ public final class BarcodeGen {
             case "isbn13"  -> isbn13(rng);
             case "isbn10"  -> isbn10(rng);
             case "gs1_128" -> gs1128(rng);
-            default        -> "ERROR: Unknown barcode type '" + type + "'";
+            default        -> throw new UnknownDataTypeException("Unknown barcode type '" + type + "'");
         };
     }
 
@@ -78,11 +80,17 @@ public final class BarcodeGen {
     }
 
     // ISBN-13 = EAN-13 with prefix 978 or 979
+    // International ISBN Agency: registration groups under 978, and under 979 (979-0 is ISMN, not ISBN).
+    private static final int[] ISBN_GROUPS_978 = {0, 1, 2, 3, 4, 5, 7, 89, 91, 962, 968};
+    private static final int[] ISBN_GROUPS_979 = {8, 10, 11, 12};
+
     private static String isbn13(ThreadLocalRandom rng) {
         int[] d = new int[13];
-        int[] prefix = rng.nextBoolean() ? new int[]{9,7,8} : new int[]{9,7,9};
-        System.arraycopy(prefix, 0, d, 0, 3);
-        for (int i = 3; i < 12; i++) d[i] = rng.nextInt(0, 10);
+        boolean is978 = rng.nextBoolean();
+        int[] groups = is978 ? ISBN_GROUPS_978 : ISBN_GROUPS_979;
+        String head = (is978 ? "978" : "979") + groups[rng.nextInt(groups.length)];
+        for (int i = 0; i < head.length(); i++) d[i] = head.charAt(i) - '0';
+        for (int i = head.length(); i < 12; i++) d[i] = rng.nextInt(0, 10);
         d[12] = ean13Check(d, 12);
         return digitsToString(d);
     }

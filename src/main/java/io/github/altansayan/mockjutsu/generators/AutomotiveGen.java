@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** Automotive OBD-II and CAN Bus generator. Mirrors automotive.py. */
@@ -25,7 +27,7 @@ public final class AutomotiveGen {
         return switch (type) {
             case "can_frame"     -> canFrame(rng);
             case "obd2_response" -> obd2Response(rng);
-            default -> "ERROR: Unknown automotive type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown automotive type '" + type + "'");
         };
     }
 

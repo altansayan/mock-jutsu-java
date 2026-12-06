@@ -1,5 +1,9 @@
 package io.github.altansayan.mockjutsu.generators;
 
+import io.github.altansayan.mockjutsu.InvalidParameterException;
+
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -63,14 +67,17 @@ public final class PaymentsGen {
 
     public static String generate(String type, String locale, String qualifier) {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
-        boolean strict = "strict".equalsIgnoreCase(qualifier == null ? "" : qualifier.trim());
+        String q = qualifier == null ? "" : qualifier.trim();
+        if (!q.isEmpty() && !q.equalsIgnoreCase("strict"))
+            throw new InvalidParameterException("Payments qualifier must be empty or 'strict', got '" + qualifier + "'");
+        boolean strict = q.equalsIgnoreCase("strict");
         return switch (type) {
             case "swift_mt103"  -> mt103(rng, locale, strict);
             case "pain001"      -> pain001(rng, strict);
             case "nacha_ach"    -> nachaAch(rng);
             case "sepa_mandate" -> sepaMandate(rng, strict);
             case "fedwire"      -> fedwire(rng);
-            default -> "ERROR: Unknown payments type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown payments type '" + type + "'");
         };
     }
 

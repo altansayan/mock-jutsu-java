@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -27,7 +29,7 @@ public final class OhlcvGen {
         return switch (type) {
             case "ohlcv_candles" -> ohlcvCandles(rng);
             case "market_tick"   -> marketTick(rng);
-            default -> "ERROR: Unknown OHLCV type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown OHLCV type '" + type + "'");
         };
     }
 

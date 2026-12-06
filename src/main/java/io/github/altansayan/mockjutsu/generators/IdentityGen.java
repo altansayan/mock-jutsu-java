@@ -1,5 +1,9 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+
+import io.github.altansayan.mockjutsu.InvalidParameterException;
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.time.LocalDate;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -83,7 +87,7 @@ public final class IdentityGen {
             case "birthdate"    -> birthdate(rng);
             case "nationality"  -> NATIONALITIES[rng.nextInt(NATIONALITIES.length)];
             case "vat_number"   -> vatNumber(rng, locale);
-            default             -> "ERROR: Unknown identity type '" + type + "'";
+            default             -> throw new UnknownDataTypeException("Unknown identity type '" + type + "'");
         };
     }
 
@@ -533,10 +537,11 @@ public final class IdentityGen {
     // ── Names ────────────────────────────────────────────────────────────────
 
     private static boolean isFemale(ThreadLocalRandom rng, String genderKwarg) {
-        String g = genderKwarg.toLowerCase();
+        String g = genderKwarg == null ? "" : genderKwarg.trim().toLowerCase(java.util.Locale.ROOT);
         if (g.equals("female") || g.equals("kadın") || g.equals("f")) return true;
         if (g.equals("male") || g.equals("erkek") || g.equals("m")) return false;
-        return rng.nextBoolean();
+        if (g.isEmpty()) return rng.nextBoolean();
+        throw new InvalidParameterException("Unknown gender '" + genderKwarg + "'. Allowed: m, f, male, female, erkek, kadın");
     }
 
     private static String[] namePool(String locale, String key) {
@@ -587,12 +592,19 @@ public final class IdentityGen {
 
     private static String ageRange(ThreadLocalRandom rng, String qualifier) {
         int min = 18, max = 80;
-        if (!qualifier.isEmpty() && qualifier.contains("-")) {
+        if (!qualifier.isEmpty()) {
             String[] parts = qualifier.split("-", 2);
-            try { min = Integer.parseInt(parts[0].trim()); } catch (NumberFormatException ignored) {}
-            if (parts.length > 1) try { max = Integer.parseInt(parts[1].trim()); } catch (NumberFormatException ignored) {}
+            if (parts.length != 2)
+                throw new InvalidParameterException("age qualifier must be 'min-max', got '" + qualifier + "'");
+            try {
+                min = Integer.parseInt(parts[0].trim());
+                max = Integer.parseInt(parts[1].trim());
+            } catch (NumberFormatException e) {
+                throw new InvalidParameterException("age qualifier must be whole numbers 'min-max', got '" + qualifier + "'");
+            }
+            if (min < 0 || min > max)
+                throw new InvalidParameterException("age needs 0 <= min <= max, got '" + qualifier + "'");
         }
-        if (min >= max) max = min + 1;
         return String.valueOf(rng.nextInt(min, max + 1));
     }
 

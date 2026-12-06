@@ -1,5 +1,9 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+
+import io.github.altansayan.mockjutsu.InvalidParameterException;
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class EcommerceGen {
@@ -46,7 +50,7 @@ public final class EcommerceGen {
             case "category"        -> pick(rng, CATEGORIES);
             case "rating"          -> rating(rng);
             case "dhl_tracking"    -> dhlTracking(rng);
-            default -> "ERROR: Unknown ecommerce type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown ecommerce type '" + type + "'");
         };
     }
 
@@ -55,7 +59,9 @@ public final class EcommerceGen {
             case "fedex" -> fedexTracking(rng);
             case "ups"   -> upsTracking(rng);
             case "dhl"   -> dhlTracking(rng);
-            default      -> uspsTracking(rng); // usps or empty
+            case "usps", "" -> uspsTracking(rng);
+            default -> throw new InvalidParameterException(
+                "Unknown carrier '" + carrier + "'. Allowed: dhl, fedex, ups, usps");
         };
     }
 
@@ -95,13 +101,25 @@ public final class EcommerceGen {
         return sb.toString();
     }
 
-    // USPS tracking: {prefix(2)}{19 digits}{Luhn check digit} = 22 chars
+    // USPS IMpb: {prefix(2)}{19 digits}{MOD 10 check digit} = 22 chars.
+    // Check digit per USPS Publication 199 v29 §4.6 — from the right, even positions ×3,
+    // odd positions ×1 (GS1 weighting), NOT Luhn. Worked example: 9212391234567812345670.
     private static String uspsTracking(ThreadLocalRandom rng) {
         String prefix = USPS_PREFIXES[rng.nextInt(USPS_PREFIXES.length)];
         StringBuilder sb = new StringBuilder(prefix);
         for (int i = 0; i < 19; i++) sb.append(rng.nextInt(10));
-        sb.append(luhnCheck(sb.toString()));
+        sb.append(uspsMod10(sb.toString()));
         return sb.toString();
+    }
+
+    /** USPS Publication 199 §4.6 MOD 10 over the payload (check digit excluded). */
+    static int uspsMod10(String payload) {
+        int even = 0, odd = 0;
+        for (int i = payload.length() - 1, pos = 0; i >= 0; i--, pos++) {
+            int d = payload.charAt(i) - '0';
+            if (pos % 2 == 0) even += d; else odd += d;
+        }
+        return (10 - (even * 3 + odd) % 10) % 10;
     }
 
     // DHL: JD{8 digits}{Luhn check digit} — check digit computed over the 8 digits only

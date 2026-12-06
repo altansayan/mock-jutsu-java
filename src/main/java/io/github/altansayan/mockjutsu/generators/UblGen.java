@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.Base64;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -28,7 +30,7 @@ public final class UblGen {
         return switch (type) {
             case "ubl_invoice" -> ublInvoice(rng);
             case "xmldsig"     -> xmldsig(rng);
-            default -> "ERROR: Unknown UBL type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown UBL type '" + type + "'");
         };
     }
 

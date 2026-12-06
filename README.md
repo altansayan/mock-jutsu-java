@@ -258,6 +258,7 @@ See [GitHub Releases](https://github.com/altansayan/mock-jutsu-java/releases) fo
 
 | Version | Highlights |
 |---------|-----------|
+| 1.1.0 (unreleased) | Spec-audit fixes (card IIN ranges incl. Mastercard 2-series, JCB, Diners, RuPay; NPI; FIGI; ISBN-13; USPS Pub 199 check digit; EMV QR ASCII). **Invalid input now throws** `UnknownDataTypeException` / `InvalidParameterException` instead of returning `"ERROR: ..."` or silently falling back (e.g. unknown network → Visa). |
 | 1.0.0 | Initial release - 390+ types, fluent builders, masker, regulation-compliant output |
 
 ---

@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class LocationGen {
@@ -20,7 +22,7 @@ public final class LocationGen {
             case "timezone"     -> timezone(rng, locale);
             case "country_code" -> countryCode(locale);
             case "coordinates"  -> latitude(rng, locale) + "," + longitude(rng, locale);
-            default -> "ERROR: Unknown location type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown location type '" + type + "'");
         };
     }
 

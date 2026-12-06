@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** TLE — Two-Line Element set (satellite orbital data). Mirrors tle.py. */
@@ -21,7 +23,7 @@ public final class TleGen {
     }
 
     public static String generate(String type, String locale) {
-        if (!"tle_satellite".equals(type)) return "ERROR: Unknown TLE type '" + type + "'";
+        if (!"tle_satellite".equals(type)) throw new UnknownDataTypeException("Unknown TLE type '" + type + "'");
         return tleSatellite(ThreadLocalRandom.current());
     }
 

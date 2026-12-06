@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -146,7 +148,7 @@ public final class IoTGen {
             case "ir_raw"              -> irRaw(rng);
             case "mqtt_payload"        -> mqttPayload(rng);
             case "lora_packet"         -> loraPacket(rng);
-            default -> "ERROR: Unknown IoT type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown IoT type '" + type + "'");
         };
     }
 

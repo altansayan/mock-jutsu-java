@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** Hardware — Track1/2, chip_data (locale-aware), pin_block ISO 9564. Mirrors hardware.py. */
@@ -32,7 +34,7 @@ public final class HardwareGen {
             case "chip_data"      -> chipData(rng, locale);
             case "pin_block"      -> pinBlockFmt0(rng);
             case "pin_block_fmt3" -> pinBlockFmt3(rng);
-            default -> "ERROR: Unknown hardware type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown hardware type '" + type + "'");
         };
     }
 

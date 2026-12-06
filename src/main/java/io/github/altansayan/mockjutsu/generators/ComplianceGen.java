@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.UUID;
@@ -40,7 +42,7 @@ public final class ComplianceGen {
             case "claim_number_masked"            -> "CLM-****-" + rng.nextInt(10000, 100000);
             case "ubo_ownership_percentage_masked"-> "**%";
             case "consent_id_masked"              -> consentIdMasked(rng);
-            default                      -> "ERROR: Unknown compliance type '" + type + "'";
+            default                      -> throw new UnknownDataTypeException("Unknown compliance type '" + type + "'");
         };
     }
 

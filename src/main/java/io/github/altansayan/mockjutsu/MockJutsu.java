@@ -455,7 +455,9 @@ public final class MockJutsu {
     /**
      * Generates a single mock value for the given type and locale.
      *
-     * <p>Returns {@code "ERROR: Unknown DataType 'xyz'"} if the type is not recognised.
+     * <p>Invalid input fails loudly: an unknown type throws {@link UnknownDataTypeException};
+     * an unsupported locale, a qualifier the type does not read, or an invalid qualifier value
+     * throws {@link InvalidParameterException} (both extend {@link IllegalArgumentException}).
      *
      * @param type   the data type key (e.g. {@code "tckn"}, {@code "cardnum"}, {@code "iban"})
      * @param locale the locale code (e.g. {@code "TR"}, {@code "US"}, {@code "DE"});
@@ -472,7 +474,7 @@ public final class MockJutsu {
      *
      * <p>The qualifier meaning depends on the type:
      * <ul>
-     *   <li>{@code "cardnum"} — network key: {@code "visa"}, {@code "mc"}, {@code "amex"}, {@code "troy"} …</li>
+     *   <li>{@code "cardnum"} — network: {@code "visa"}, {@code "mastercard"}/{@code "mc"}, {@code "amex"}, {@code "diners"}, {@code "discover"}, {@code "jcb"}, {@code "unionpay"}, {@code "maestro"}, {@code "mir"}, {@code "troy"}, {@code "rupay"}</li>
      *   <li>{@code "fullname"} — gender: {@code "M"} or {@code "F"}</li>
      *   <li>{@code "mnemonic"} — word count: {@code "12"}, {@code "24"} …</li>
      * </ul>

@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** SWIFT MT940 / ISO 20022 CAMT.053 bank statement generator. Mirrors bank_statement.py. */
@@ -26,7 +28,7 @@ public final class BankStatementGen {
         return switch (type) {
             case "mt940"   -> generateMt940(rng, locale);
             case "camt053" -> generateCamt053(rng, locale);
-            default -> "ERROR: Unknown bank statement type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown bank statement type '" + type + "'");
         };
     }
 

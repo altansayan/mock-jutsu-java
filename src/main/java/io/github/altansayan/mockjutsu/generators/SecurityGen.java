@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.concurrent.ThreadLocalRandom;
@@ -80,7 +82,7 @@ public final class SecurityGen {
             case "password"     -> password(rng);
             case "password_hash" -> passwordHash(rng);
             case "cve_id"       -> cveId(rng);
-            default -> "ERROR: Unknown security type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown security type '" + type + "'");
         };
     }
 

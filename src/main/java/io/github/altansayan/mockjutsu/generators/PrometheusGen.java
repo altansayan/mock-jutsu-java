@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** Prometheus / OpenMetrics exposition format generator. Mirrors prometheus.py. */
@@ -30,7 +32,7 @@ public final class PrometheusGen {
         return switch (type) {
             case "prometheus_metrics"   -> prometheusMetrics(rng);
             case "openmetrics_snapshot" -> openMetrics(rng);
-            default -> "ERROR: Unknown prometheus type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown prometheus type '" + type + "'");
         };
     }
 

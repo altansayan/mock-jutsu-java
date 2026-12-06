@@ -77,11 +77,13 @@ class AlgorithmTest {
     }
 
     @Test
-    void cardnumMcStartsWith5() {
+    void cardnumMcInIinRange() {
+        // ISO/IEC 7812 registry: Mastercard is 51-55 AND 2221-2720 (2-series, since 2017)
         var rng = ThreadLocalRandom.current();
-        for (int i = 0; i < 50; i++) {
+        for (int i = 0; i < 200; i++) {
             String card = FinancialGen.cardnum(rng, "TR", "mc");
-            assertTrue(card.startsWith("5"), "Mastercard must start with 5: " + card);
+            int p2 = Integer.parseInt(card.substring(0, 2)), p4 = Integer.parseInt(card.substring(0, 4));
+            assertTrue((p2 >= 51 && p2 <= 55) || (p4 >= 2221 && p4 <= 2720), "Mastercard IIN: " + card);
             assertEquals(16, card.length());
             assertTrue(isLuhnValid(card));
         }
@@ -383,9 +385,9 @@ class AlgorithmTest {
     }
 
     @Test
-    void unknownTypeReturnsError() {
-        String result = MockJutsu.generate("nonexistent_type_xyz", "TR");
-        assertTrue(result.startsWith("ERROR:"));
+    void unknownTypeThrows() {
+        assertThrows(io.github.altansayan.mockjutsu.UnknownDataTypeException.class,
+            () -> MockJutsu.generate("nonexistent_type_xyz", "TR"));
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

@@ -1,5 +1,9 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+
+import io.github.altansayan.mockjutsu.InvalidParameterException;
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -105,14 +109,16 @@ public final class HealthGen {
             case "hl7_message"            -> hl7Message(rng);
             case "fhir_patient"           -> fhirPatient(rng, locale);
             case "dicom_uid"              -> dicomUid(rng);
-            default                       -> "ERROR: Unknown health type '" + type + "'";
+            default                       -> throw new UnknownDataTypeException("Unknown health type '" + type + "'");
         };
     }
 
     private static String icd10(ThreadLocalRandom rng, String qualifier) {
         String[] entry = ICD10_POOL[rng.nextInt(ICD10_POOL.length)];
-        boolean withDesc = "desc".equalsIgnoreCase(qualifier) || "true".equalsIgnoreCase(qualifier)
-                        || "description".equalsIgnoreCase(qualifier);
+        String q = qualifier == null ? "" : qualifier.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!java.util.Set.of("", "desc", "description", "true", "false").contains(q))
+            throw new InvalidParameterException("icd10 qualifier must be 'desc'/'description'/'true'/'false', got '" + qualifier + "'");
+        boolean withDesc = q.equals("desc") || q.equals("description") || q.equals("true");
         if (withDesc)
             return "{\"code\":\"" + entry[0] + "\",\"description\":\"" + entry[1] + "\"}";
         return entry[0];
@@ -184,7 +190,8 @@ public final class HealthGen {
 
     static String npi(ThreadLocalRandom rng) {
         int[] d = new int[9];
-        for (int i = 0; i < 9; i++) d[i] = rng.nextInt(0, 10);
+        d[0] = rng.nextInt(1, 3);                        // CMS: NPIs are issued with first digit 1 or 2
+        for (int i = 1; i < 9; i++) d[i] = rng.nextInt(0, 10);
         StringBuilder sb = new StringBuilder("80840");
         for (int v : d) sb.append(v);
         int check = IdentityGen.luhnCheckDigit(sb.toString());

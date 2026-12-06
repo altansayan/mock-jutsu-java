@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** ANSI X12 EDI 850 / UN-EDIFACT ORDERS D96A generator. Mirrors edi.py. */
@@ -16,7 +18,7 @@ public final class EdiGen {
         return switch (type) {
             case "edi_850"        -> edi850(rng);
             case "edifact_orders" -> edifactOrders(rng);
-            default -> "ERROR: Unknown EDI type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown EDI type '" + type + "'");
         };
     }
 

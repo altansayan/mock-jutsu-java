@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.InvalidParameterException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
@@ -55,7 +57,7 @@ public final class ReverseRegexGen {
             Node ast = new Parser(pattern).parseAlternation();
             return ast.generate(rng);
         } catch (Exception e) {
-            return "ERROR: Invalid pattern '" + pattern + "'";
+            throw new InvalidParameterException("Invalid pattern '" + pattern + "'");
         }
     }
 

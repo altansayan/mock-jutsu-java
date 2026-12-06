@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** Telecom — IMEI (Luhn), ICCID, IMSI, MSISDN, IMEI2. Mirrors telecom.py. */
@@ -72,7 +74,7 @@ public final class TelecomGen {
             case "iccid"  -> iccid(rng, locale);
             case "imsi"   -> imsi(rng, locale);
             case "msisdn" -> msisdn(rng, locale);
-            default       -> "ERROR: Unknown telecom type '" + type + "'";
+            default       -> throw new UnknownDataTypeException("Unknown telecom type '" + type + "'");
         };
     }
 

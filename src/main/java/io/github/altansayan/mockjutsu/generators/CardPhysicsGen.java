@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.security.SecureRandom;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -49,7 +51,7 @@ public final class CardPhysicsGen {
             case "iso8583_reversal"       -> iso8583Reversal(rng, locale);
             case "atm_session"            -> atmSession(rng, locale);
             case "pos_receipt"            -> posReceipt(rng, locale);
-            default -> "ERROR: Unknown cardphysics type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown cardphysics type '" + type + "'");
         };
     }
 

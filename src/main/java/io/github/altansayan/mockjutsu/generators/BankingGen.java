@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -120,7 +122,7 @@ public final class BankingGen {
             case "transaction_description_masked"    -> transactionDescriptionMasked(rng, locale);
             case "check_number_masked"               -> checkNumberMasked(rng);
             case "payment_reference_masked"          -> paymentReferenceMasked();
-            default                                  -> "ERROR: Unknown banking type '" + type + "'";
+            default                                  -> throw new UnknownDataTypeException("Unknown banking type '" + type + "'");
         };
     }
 

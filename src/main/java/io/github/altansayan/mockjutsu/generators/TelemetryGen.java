@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -15,7 +17,7 @@ public final class TelemetryGen {
         return switch (type) {
             case "fdr_record"      -> fdrRecord(rng);
             case "drone_telemetry" -> droneTelemetry(rng);
-            default -> "ERROR: Unknown telemetry type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown telemetry type '" + type + "'");
         };
     }
 
