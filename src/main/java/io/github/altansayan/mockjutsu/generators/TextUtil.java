@@ -39,4 +39,21 @@ final class TextUtil {
         for (char c : decomposed.toCharArray()) if (c >= 0x20 && c <= 0x7E) out.append(c);
         return out.toString();
     }
+
+    /** JSON string literal (RFC 8259): quotes, backslash and control characters escaped. */
+    static String json(String v) {
+        if (v == null) return "null";
+        StringBuilder b = new StringBuilder(v.length() + 2).append('"');
+        for (char c : v.toCharArray()) {
+            switch (c) {
+                case '"' -> b.append("\\\"");
+                case '\\' -> b.append("\\\\");
+                case '\n' -> b.append("\\n");
+                case '\r' -> b.append("\\r");
+                case '\t' -> b.append("\\t");
+                default -> { if (c < 0x20) b.append(String.format("\\u%04x", (int) c)); else b.append(c); }
+            }
+        }
+        return b.append('"').toString();
+    }
 }

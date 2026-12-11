@@ -144,11 +144,7 @@ public final class PaymentsGen {
     // ── ISO 20022 Pain.001 ────────────────────────────────────────────────────
 
     private static String randomIban(ThreadLocalRandom rng, String country) {
-        int bbanLen = IBAN_BBAN_LEN.getOrDefault(country, 18);
-        StringBuilder bban = new StringBuilder(bbanLen);
-        for (int i = 0; i < bbanLen; i++) bban.append(rng.nextInt(10));
-        String check = FinancialGen.ibanCheckDigits(country, bban.toString());
-        return country + check + bban;
+        return Iban.random(rng, country);   // registry BBAN layout + national check digits
     }
 
     private static String pain001(ThreadLocalRandom rng, boolean strict) {
@@ -266,12 +262,14 @@ public final class PaymentsGen {
             fileDate + " ".repeat(3) + "1" + odfiRouting.substring(0, 8) + batchNum;
 
         String amountCents12 = String.format("%012d", amountCents);
-        String batchControl = "8" + "200" + "000002" + hashTotal + amountCents12 + amountCents12 +
+        // Nacha Appendix One: field 5 = total DEBIT amount, field 6 = total CREDIT amount.
+        // The single entry is a credit (code 22), so the debit total is zero.
+        String batchControl = "8" + "200" + "000002" + hashTotal + "0".repeat(12) + amountCents12 +
             padRight(truncate(companyId, 10), 10) + " ".repeat(19) + " ".repeat(6) +
             odfiRouting.substring(0, 8) + batchNum;
 
         String fileControl = "9" + "000001" + "000001" + "00000002" + hashTotal +
-            amountCents12 + amountCents12 + " ".repeat(39);
+            "0".repeat(12) + amountCents12 + " ".repeat(39);
 
         java.util.List<String> records = new java.util.ArrayList<>(java.util.List.of(
             fileHeader, batchHeader, entry, addenda, batchControl, fileControl));
@@ -283,16 +281,13 @@ public final class PaymentsGen {
     // ── SEPA Direct Debit Mandate ─────────────────────────────────────────────
 
     private static String sepaCreditorId(ThreadLocalRandom rng, String country) {
-        String letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        StringBuilder bizCode = new StringBuilder(3);
-        for (int i = 0; i < 3; i++) bizCode.append(letters.charAt(rng.nextInt(26)));
-        String alnum = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        int natLen = rng.nextInt(6, 12);
+        // EPC262-08 §1.1: CC + check + business code ('ZZZ') + national id; check digits are
+        // MOD 97-10 over national id + CC + '00' — the business code is excluded.
+        // Vector: Deutsche Bundesbank test id DE98ZZZ09999999999.
+        int natLen = rng.nextInt(8, 12);
         StringBuilder natId = new StringBuilder(natLen);
-        for (int i = 0; i < natLen; i++) natId.append(alnum.charAt(rng.nextInt(alnum.length())));
-        String body = bizCode.toString() + natId;
-        String check = FinancialGen.ibanCheckDigits(country, body);
-        return country + check + body;
+        for (int i = 0; i < natLen; i++) natId.append(rng.nextInt(10));
+        return country + FinancialGen.ibanCheckDigits(country, natId.toString()) + "ZZZ" + natId;
     }
 
     private static String sepaMandate(ThreadLocalRandom rng, boolean strict) {
@@ -384,16 +379,21 @@ public final class PaymentsGen {
         String receiverRouting = achRouting(rng);
         String typeCode = FEDWIRE_TYPE_CODES[rng.nextInt(FEDWIRE_TYPE_CODES.length)];
 
-        String[] lines = {
+        String bfc = FEDWIRE_BFC[rng.nextInt(FEDWIRE_BFC.length)];
+        java.util.List<String> lines = new java.util.ArrayList<>(java.util.List.of(
             "{1500}" + senderRef,
             "{1510}" + typeCode + "00",
             "{1520}" + imad,
             "{2000}" + amountStr,
-            "{3100}" + senderRouting + "MOCKJSNDR",
-            "{3400}" + receiverRouting + "MOCKJRCVR",
-            "{3600}" + FEDWIRE_BFC[rng.nextInt(FEDWIRE_BFC.length)],
-            "{4200}MOCKJ BENE " + rng.nextInt(100, 1000)
-        };
+            "{3100}" + senderRouting + "MOCKJSNDR*",
+            "{3400}" + receiverRouting + "MOCKJRCVR*",
+            "{3600}" + bfc));
+        // FAIM party layout (Federal Reserve examples): ID code 'D' + account '*' name '*'.
+        // A customer transfer (CTR) identifies beneficiary {4200} and originator {5000}.
+        // Fedwire moved to ISO 20022 on 2025-07-14; this is the legacy FAIM format.
+        lines.add("{4200}D" + rng.nextLong(1_000_000_000L, 1_000_000_000_000L) + "*MOCKJ BENE " + rng.nextInt(100, 1000) + "*");
+        if ("CTR".equals(bfc))
+            lines.add("{5000}D" + rng.nextLong(1_000_000_000L, 1_000_000_000_000L) + "*MOCKJ ORIG " + rng.nextInt(100, 1000) + "*");
         return String.join("\n", lines);
     }
 }

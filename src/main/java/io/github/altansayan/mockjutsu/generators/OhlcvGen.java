@@ -22,7 +22,8 @@ public final class OhlcvGen {
     private static final java.util.Map<String, Integer> INTERVAL_SECS = java.util.Map.of(
         "1m", 60, "5m", 300, "15m", 900, "1h", 3600, "4h", 14400, "1d", 86400
     );
-    private static final double BASE_DAILY_VOL = 0.25;
+    // 25 % is an annualised volatility; daily σ = 0.25 / √252 ≈ 1.6 % (using 0.25 as daily gave 20–70 % candles)
+    private static final double BASE_DAILY_VOL = 0.25 / Math.sqrt(252);
 
     public static String generate(String type, String locale) {
         ThreadLocalRandom rng = ThreadLocalRandom.current();

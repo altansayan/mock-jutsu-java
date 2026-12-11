@@ -14,12 +14,18 @@ public final class CardPhysicsGen {
     // Pre-computed ISO 8583 bitmaps (verified bit positions)
     private static final String BITMAP_AUTH_REQ  = makeBitmap(2,3,4,7,11,12,13,14,18,22,25,37,41,42,49);
     private static final String BITMAP_AUTH_RESP = makeBitmap(2,3,4,7,11,12,13,38,39,41,42);
-    private static final String BITMAP_REVERSAL  = makeBitmap(2,3,4,7,11,12,13,37,41,42,49,56);
+    // ISO 8583:1987 reversal carries Original Data Elements in DE90 (DE56 holds it only in 1993)
+    private static final String BITMAP_REVERSAL  = makeBitmap(2,3,4,7,11,12,13,37,41,42,49,90);
 
+    /** ISO 8583 bitmap; adds the secondary bitmap (bit 1, 128 bits) when any DE above 64 is present. */
     private static String makeBitmap(int... des) {
-        long bits = 0L;
-        for (int de : des) bits |= (1L << (64 - de));
-        return String.format("%016X", bits);
+        java.math.BigInteger bits = java.math.BigInteger.ZERO;
+        int max = java.util.Arrays.stream(des).max().orElse(0);
+        int n = max > 64 ? 128 : 64;
+        if (n == 128) bits = bits.setBit(n - 1);
+        for (int de : des) bits = bits.setBit(n - de);
+        String hex = bits.toString(16).toUpperCase(java.util.Locale.ROOT);
+        return "0".repeat(n / 4 - hex.length()) + hex;
     }
 
     // ISO 4217: DE049 numeric n3 + alphabetic name, keyed by locale
@@ -167,12 +173,14 @@ public final class CardPhysicsGen {
         String ccy = CURRENCY.getOrDefault(locale, CURRENCY.get("TR"))[0];
         int amount = rng.nextInt(100, 10000000);
         String origTrace = String.format("%06d", rng.nextInt(1, 1000000));
-        String acqId = "MOCKJ" + String.format("%06d", rng.nextInt(100000, 1000000));
+        String acqId = String.valueOf(rng.nextLong(10_000_000_000L, 100_000_000_000L));   // n 11
+        String fwdId = String.valueOf(rng.nextLong(10_000_000_000L, 100_000_000_000L));   // n 11
 
         String mmddHHmmss = now.format(java.time.format.DateTimeFormatter.ofPattern("MMddHHmmss"));
         String hhmmss = now.format(java.time.format.DateTimeFormatter.ofPattern("HHmmss"));
         String mmdd = now.format(java.time.format.DateTimeFormatter.ofPattern("MMdd"));
-        String de056 = "0100" + origTrace + mmddHHmmss + acqId;
+        // DE90 (n 42) = orig MTI + orig STAN + orig date/time + acquirer id + forwarding id
+        String de090 = "0100" + origTrace + mmddHHmmss + acqId + fwdId;
 
         return String.join("\n",
             "MTI:0400",
@@ -188,7 +196,7 @@ public final class CardPhysicsGen {
             "DE041:" + tid,
             "DE042:" + mid,
             "DE049:" + ccy,
-            "DE056:" + de056
+            "DE090:" + de090
         );
     }
 
@@ -259,9 +267,9 @@ public final class CardPhysicsGen {
         lines.add(dsh);
         lines.add("SALE");
         lines.add("Card  : " + maskedPan);
-        lines.add(String.format("Expiry: %02d/%02d", expYy, expMm));
+        lines.add(String.format("Expiry: %02d/%02d", expMm, expYy));   // MM/YY
         lines.add("Mode  : " + entry);
-        lines.add("AID   : " + aid);
+        if (entry.startsWith("CHIP")) lines.add("AID   : " + aid);   // an AID exists only for chip/contactless
         lines.add(dsh);
         String amtStr = String.format(java.util.Locale.US, "%s %10.2f", currName, amount);
         lines.add("Amount: " + amtStr);

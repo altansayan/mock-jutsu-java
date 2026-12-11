@@ -37,17 +37,13 @@ public final class BankStatementGen {
     private static String mockIban(ThreadLocalRandom rng, String locale) {
         String loc = locale.toUpperCase(java.util.Locale.ROOT);
         if ("US".equals(loc)) return randomDigits(rng, 12);
-        String country;
-        String bban;
-        switch (loc) {
-            case "TR" -> { country = "TR"; bban = randomDigits(rng, 5) + randomDigits(rng, 1) + randomDigits(rng, 16); }
-            case "DE" -> { country = "DE"; bban = randomDigits(rng, 8) + randomDigits(rng, 10); }
-            case "FR" -> { country = "FR"; bban = randomDigits(rng, 5) + randomDigits(rng, 5) + randomDigits(rng, 11) + randomDigits(rng, 2); }
-            case "UK" -> { country = "GB"; bban = randomAlpha(rng, 4) + randomDigits(rng, 6) + randomDigits(rng, 8); }
-            default   -> { country = "RU"; bban = randomDigits(rng, 3) + randomDigits(rng, 15); }
-        }
-        String check = FinancialGen.ibanCheckDigits(country, bban);
-        return country + check + bban;
+        return Iban.random(rng, switch (loc) {
+            case "TR" -> "TR";
+            case "DE" -> "DE";
+            case "FR" -> "FR";
+            case "UK" -> "GB";
+            default   -> "RU";
+        });
     }
 
     private static String randomDigits(ThreadLocalRandom rng, int n) {
@@ -181,7 +177,7 @@ public final class BankStatementGen {
             entries.append("      <Ntry>\n")
                 .append("        <Amt Ccy=\"").append(currency).append("\">").append(String.format(java.util.Locale.US, "%.2f", t.amount)).append("</Amt>\n")
                 .append("        <CdtDbtInd>").append(cdtDbt).append("</CdtDbtInd>\n")
-                .append("        <Sts><Cd>BOOK</Cd></Sts>\n")
+                .append("        <Sts>BOOK</Sts>\n")   // camt.053.001.02: Sts is a plain code
                 .append("        <BookgDt><Dt>").append(dStr).append("</Dt></BookgDt>\n")
                 .append("        <ValDt><Dt>").append(dStr).append("</Dt></ValDt>\n")
                 .append("        <BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>ICDT</Cd><SubFmlyCd>AUTT</SubFmlyCd></Fmly></Domn></BkTxCd>\n")
@@ -206,7 +202,8 @@ public final class BankStatementGen {
             "        <ToDtTm>" + endDate + "T23:59:59</ToDtTm>\n" +
             "      </FrToDt>\n" +
             "      <Acct>\n" +
-            "        <Id><IBAN>" + iban + "</IBAN></Id>\n" +
+            // AccountIdentification4Choice: <IBAN> only for an IBAN, otherwise <Othr><Id> (US)
+            "        <Id>" + (Character.isLetter(iban.charAt(0)) ? "<IBAN>" + iban + "</IBAN>" : "<Othr><Id>" + iban + "</Id></Othr>") + "</Id>\n" +
             "        <Ccy>" + currency + "</Ccy>\n" +
             "      </Acct>\n" +
             "      <Bal>\n" +
@@ -215,13 +212,13 @@ public final class BankStatementGen {
             "        <CdtDbtInd>CRDT</CdtDbtInd>\n" +
             "        <Dt><Dt>" + startDate + "</Dt></Dt>\n" +
             "      </Bal>\n" +
-            entries +
-            "      <Bal>\n" +
+            "      <Bal>\n" +   // all balances precede entries (camt.053 Stmt sequence)
             "        <Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp>\n" +
             "        <Amt Ccy=\"" + currency + "\">" + String.format(java.util.Locale.US, "%.2f", res.closing) + "</Amt>\n" +
             "        <CdtDbtInd>CRDT</CdtDbtInd>\n" +
             "        <Dt><Dt>" + endDate + "</Dt></Dt>\n" +
             "      </Bal>\n" +
+            entries +
             "    </Stmt>\n" +
             "  </BkToCstmrStmt>\n" +
             "</Document>";

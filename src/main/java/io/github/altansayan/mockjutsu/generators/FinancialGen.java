@@ -136,13 +136,14 @@ public final class FinancialGen {
     static String iban(ThreadLocalRandom rng, String locale) {
         String l = locale.toUpperCase(java.util.Locale.ROOT);
         return switch (l) {
-            case "TR" -> ibanGeneric(rng, "TR", 22); // pure random digits, no bank sub-structure
-            case "UK" -> ibanGeneric(rng, "GB", "alpha4digit14");
-            case "DE" -> ibanGeneric(rng, "DE", 18);
-            case "FR" -> ibanGeneric(rng, "FR", "digit10alnum11digit2");
+            // Canonical generator: registry BBAN layout + national check digits (Iban.java)
+            case "TR" -> Iban.random(rng, "TR");
+            case "UK" -> Iban.random(rng, "GB");
+            case "DE" -> Iban.random(rng, "DE");
+            case "FR" -> Iban.random(rng, "FR");
             case "US" -> "RT:" + BankingGen.routingNumber(rng) + " ACC:" + randomDigits(rng, 12);
             case "RU" -> "BIK:04" + randomDigits(rng, 7) + " ACC:40817" + randomDigits(rng, 15);
-            default   -> ibanGeneric(rng, "TR", 22);
+            default   -> Iban.random(rng, "TR");
         };
     }
 
@@ -196,9 +197,10 @@ public final class FinancialGen {
     // ── Expiry ────────────────────────────────────────────────────────────────
 
     private static String expiry(ThreadLocalRandom rng) {
-        int month = rng.nextInt(1, 13);
-        int year  = (java.time.LocalDate.now().getYear() % 100) + rng.nextInt(0, 6);
-        return String.format("%02d/%02d", month, year);
+        // A live card: expiry strictly after the current month, at most 5 years out.
+        java.time.LocalDate now = java.time.LocalDate.now();
+        int m = now.getYear() * 12 + (now.getMonthValue() - 1) + rng.nextInt(1, 61);
+        return String.format("%02d/%02d", m % 12 + 1, (m / 12) % 100);
     }
 
     // ── Issuer ────────────────────────────────────────────────────────────────
@@ -272,8 +274,12 @@ public final class FinancialGen {
         String bicCc = switch (sepaLoc) { case "DE" -> "DE"; case "FR" -> "FR"; case "UK" -> "GB"; default -> "DE"; };
         String bic = randomAlpha(rng, 4) + bicCc + "2X";
         String amount = rng.nextInt(10, 1000) + "." + (rng.nextBoolean() ? "00" : "50");
-        String reference = "INV-" + java.time.LocalDate.now().getYear() + "-" + rng.nextInt(1000, 10000);
-        return String.format("BCD\n002\n1\nSCT\n%s\n%s\n%s\nEUR%s\n\n%s\n\n", bic, name, ibanStr, amount, reference);
+        // EPC069-12 §3.2: line 10 = structured creditor reference (ISO 11649 RF only),
+        // line 11 = unstructured text. Exactly one of the two is filled.
+        String structured = "", text = "";
+        if (rng.nextBoolean()) structured = BankingGen.creditorRef(rng);
+        else text = "INV-" + java.time.LocalDate.now().getYear() + "-" + rng.nextInt(1000, 10000);
+        return String.format("BCD\n002\n1\nSCT\n%s\n%s\n%s\nEUR%s\n\n%s\n%s\n", bic, name, ibanStr, amount, structured, text);
     }
 
     // ── EMV QR ────────────────────────────────────────────────────────────────
@@ -306,6 +312,18 @@ public final class FinancialGen {
         return tag + String.format("%02d", value.length()) + value;
     }
 
+    // EMVCo MPM v1.1: templates 26–51 must contain sub-ID 00 (Globally Unique Identifier);
+    // 52 MCC, 58 country, 59 name and 60 city are mandatory.
+    private static final String EMV_GUI = "com.example.mockjutsu";   // reverse domain (RFC 2606 example.com)
+
+    private static String emvMai(String account) {
+        return tlv("26", tlv("00", EMV_GUI) + tlv("01", account));
+    }
+
+    private static String emvCity(String loc) {
+        return tlv("60", truncate(EMV_CITY.getOrDefault(loc, "ISTANBUL"), 15));
+    }
+
     private static String emvQrP2p(ThreadLocalRandom rng, String locale) {
         String[] ld = emvLocaleData(locale);
         String loc = ld[0], currency = ld[1], countryCode = ld[2];
@@ -320,9 +338,9 @@ public final class FinancialGen {
         String p54 = tlv("54", amount);
         String p58 = "5802" + countryCode;
         String p59 = tlv("59", name);
-        String merchInfo = tlv("01", ibanStr);
-        String p26 = tlv("26", merchInfo);
-        String payload = p00 + p01 + p26 + p53 + p54 + p58 + p59 + "6304";
+        String p26 = emvMai(ibanStr);
+        String p52 = "52044829";   // MCC 4829 — money transfer
+        String payload = p00 + p01 + p26 + p52 + p53 + p54 + p58 + p59 + emvCity(loc) + "6304";
         return payload + crc16Emvco(payload);
     }
 
@@ -341,7 +359,9 @@ public final class FinancialGen {
         String tag6208 = tlv("08", token);
         String tag62Val = tag6207 + tag6208;
         String p62 = tlv("62", tag62Val);
-        String payload = p00 + p01 + p53 + p58 + p59 + p62 + "6304";
+        String p26 = emvMai(tid);
+        String p52 = "52046011";   // MCC 6011 — automated cash disbursement
+        String payload = p00 + p01 + p26 + p52 + p53 + p58 + p59 + emvCity(loc) + p62 + "6304";
         return payload + crc16Emvco(payload);
     }
 
@@ -364,8 +384,7 @@ public final class FinancialGen {
         String city = truncate(EMV_CITY.getOrDefault(loc, "CAPITAL"), 15);   // EMVCo MPM: Merchant City ≤ 15
         String p60 = tlv("60", city);
         String merchId = String.valueOf(rng.nextLong(1000000000L, 10000000000L));
-        String tag2601 = tlv("01", merchId);
-        String p26 = tlv("26", tag2601);
+        String p26 = emvMai(merchId);
         String payload = p00 + p01 + p26 + p52 + p53 + p54 + p58 + p59 + p60 + "6304";
         return payload + crc16Emvco(payload);
     }

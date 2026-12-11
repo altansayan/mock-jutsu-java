@@ -41,14 +41,17 @@ public final class FinancialMarketsGen {
     }
 
     private static final java.util.Map<String, String[]> RIC_EXCHANGES = java.util.Map.of(
-        "TR", new String[]{"IS","ISTE"}, "US", new String[]{"O","N","A","OQ"},
-        "UK", new String[]{"L","LN"}, "DE", new String[]{"DE","F","XETR"},
-        "FR", new String[]{"PA","P"}, "RU", new String[]{"MM","RTS"}
+        // LSEG RIC suffixes (.ISTE, .LN, .XETR do not exist; .P is NYSE Arca, not Paris)
+        "TR", new String[]{"IS"}, "US", new String[]{"O","N","A","OQ"},
+        "UK", new String[]{"L"}, "DE", new String[]{"DE","F"},
+        "FR", new String[]{"PA"}, "RU", new String[]{"MM"}
     );
     private static final java.util.Map<String, String[]> MIC_CODES_BY_LOCALE = java.util.Map.of(
-        "TR", new String[]{"XIST","XETK"}, "US", new String[]{"XNYS","XNAS","XASE","ARCX","BATS"},
-        "UK", new String[]{"XLON","XAIM"}, "DE", new String[]{"XETR","XFRA","XBER"},
-        "FR", new String[]{"XPAR","XEUR"}, "RU", new String[]{"MISX","RTSX"}
+        // Active ISO 10383 MICs: XETK does not exist, XAIM is Borsa Italiana's expired AIM
+        // (London AIM = AIMX), XEUR is Eurex Deutschland.
+        "TR", new String[]{"XIST"}, "US", new String[]{"XNYS","XNAS","XASE","ARCX","BATS"},
+        "UK", new String[]{"XLON","AIMX"}, "DE", new String[]{"XETR","XFRA","XBER","XEUR"},
+        "FR", new String[]{"XPAR","ALXP"}, "RU", new String[]{"MISX","RTSX"}
     );
     private static final java.util.Map<String, String[]> STOCK_EXCHANGES_BY_LOCALE = java.util.Map.of(
         "TR", new String[]{"Borsa İstanbul"},
@@ -135,7 +138,7 @@ public final class FinancialMarketsGen {
             case "option_contract"   -> optionContract(rng);
             case "bond_yield"        -> String.format(java.util.Locale.US, "%.2f", 0.01 + rng.nextInt(1500) / 100.0);
             case "coupon_rate"       -> String.format(java.util.Locale.US, "%.2f", rng.nextInt(1201) / 100.0);
-            case "settlement_date"   -> settlementDate(rng);
+            case "settlement_date"   -> settlementDate(rng, locale);
             case "portfolio_id"      -> portfolioId(rng);
             case "portfolio_id_masked" -> portfolioIdMasked(rng);
             default                  -> throw new UnknownDataTypeException("Unknown markets type '" + type + "'");
@@ -146,15 +149,14 @@ public final class FinancialMarketsGen {
 
     static String isin(ThreadLocalRandom rng, String locale) {
         String cc = ISIN_COUNTRY.getOrDefault(locale, "US");
-        StringBuilder nsin = new StringBuilder(9);
-        for (int i = 0; i < 9; i++) {
-            if (i == 0 && rng.nextInt(4) == 0) {
-                nsin.append(ISIN_NSIN_ALPHA.charAt(rng.nextInt(ISIN_NSIN_ALPHA.length())));
-            } else {
-                nsin.append((char) ('0' + rng.nextInt(10)));
-            }
-        }
-        String payload = cc + nsin;
+        // NSIN per ANNA allocation rules: US = CUSIP, GB = 00 + SEDOL, DE = 000 + WKN, FR = 000 + SICOVAM
+        String n = nsin(rng, locale);
+        String body = switch (locale) {
+            case "UK" -> "00" + n;
+            case "DE", "FR" -> "000" + n;
+            default -> n;
+        };
+        String payload = cc + body;
 
         StringBuilder numeric = new StringBuilder();
         for (char c : payload.toCharArray()) {
@@ -398,12 +400,19 @@ public final class FinancialMarketsGen {
             String payload = sb.toString();
             return payload + cusipCheck(payload);
         }
-        if ("UK".equals(locale)) {
-            String sedolChars = "0123456789BCDFGHJKLMNPQRSTVWXYZ";
+        if ("UK".equals(locale)) return sedol(rng);   // old all-digit or new letter-first SEDOL
+        if ("DE".equals(locale)) {                     // WKN: 6 chars, digits + letters except I and O
+            String wkn = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ";
             StringBuilder sb = new StringBuilder(6);
-            for (int i = 0; i < 6; i++) sb.append(sedolChars.charAt(rng.nextInt(sedolChars.length())));
-            String payload = sb.toString();
-            return payload + sedolCheck(payload);
+            for (int i = 0; i < 6; i++) sb.append(wkn.charAt(rng.nextInt(wkn.length())));
+            return sb.toString();
+        }
+        if ("FR".equals(locale)) return String.format("%06d", rng.nextInt(1_000_000));   // SICOVAM code
+        if ("RU".equals(locale)) {
+            String a = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+            StringBuilder sb = new StringBuilder("000A");
+            for (int i = 0; i < 5; i++) sb.append(a.charAt(rng.nextInt(a.length())));
+            return sb.toString();
         }
         return randomAlphaNum(rng, 9);
     }
@@ -453,7 +462,9 @@ public final class FinancialMarketsGen {
 
     private static String optionContract(ThreadLocalRandom rng) {
         String ticker = pick(rng, STOCK_TICKERS);
-        java.time.LocalDate expiry = java.time.LocalDate.now().plusDays(rng.nextInt(7, 366));
+        // Listed options expire on a business day (weeklies Friday, monthlies third Friday)
+        java.time.LocalDate expiry = java.time.LocalDate.now().plusDays(rng.nextInt(7, 366))
+            .with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.FRIDAY));
         String expiryStr = expiry.format(java.time.format.DateTimeFormatter.ofPattern("yyMMdd"));
         char cp = rng.nextBoolean() ? 'C' : 'P';
         int strike = rng.nextInt(500, 50001) * 100;
@@ -462,9 +473,9 @@ public final class FinancialMarketsGen {
 
     // ── Settlement Date — T+1/T+2/T+3 weighted, weekends skipped ────────────
 
-    private static String settlementDate(ThreadLocalRandom rng) {
-        int r = rng.nextInt(100);
-        int settleT = r < 20 ? 1 : (r < 80 ? 2 : 3);
+    private static String settlementDate(ThreadLocalRandom rng, String locale) {
+        // US T+1 (SEC Rule 15c6-1, 2024-05-28); TR/UK/EU/RU T+2 (EU/UK move to T+1 on 2027-10-11)
+        int settleT = "US".equals(locale) ? 1 : 2;
         java.time.LocalDate target = java.time.LocalDate.now();
         int bdays = 0;
         while (bdays < settleT) {

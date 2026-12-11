@@ -54,7 +54,10 @@ public final class CryptoGen {
             case "eth_address"          -> ethAddress();
             case "crypto_address"       -> "eth".equals(q) ? ethAddress() : btcAddress(rng);
             case "tx_hash"              -> "eth".equals(q) ? "0x" + randomSecHex(32) : randomSecHex(32);
-            case "block_hash"           -> "eth".equals(q) ? "0x" + randomSecHex(32) : randomSecHex(32);
+            // A Bitcoin block hash must meet the proof-of-work target: many leading zero hex digits
+            // (~19 on mainnet). Ethereum (proof of stake) has no such constraint.
+            case "block_hash"           -> "eth".equals(q) ? "0x" + randomSecHex(32)
+                                           : leadingZeros(randomSecHex(32), ThreadLocalRandom.current().nextInt(18, 21));
             case "mnemonic"             -> {
                 int words = 12;
                 if (!qualifier.isEmpty()) {
@@ -152,5 +155,9 @@ public final class CryptoGen {
         StringBuilder sb = new StringBuilder(bytes * 2);
         for (byte v : b) sb.append(String.format("%02x", v));
         return sb.toString();
+    }
+
+    private static String leadingZeros(String hex, int zeros) {
+        return "0".repeat(zeros) + hex.substring(zeros);
     }
 }

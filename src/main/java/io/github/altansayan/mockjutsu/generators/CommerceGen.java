@@ -187,11 +187,34 @@ public final class CommerceGen {
     // VIN — ISO 3779, WMI per locale, real check digit algorithm
     private static String vin(ThreadLocalRandom rng, String loc) {
         String[] wmiPool = WMI_CODES.getOrDefault(loc, WMI_CODES.get("TR"));
-        String wmi = wmiPool[rng.nextInt(wmiPool.length)];
+        return vin(rng, wmiPool[rng.nextInt(wmiPool.length)], 0);
+    }
+
+    // Manufacturer → WMI codes assigned to it (SAE J272 / NHTSA WMI registry)
+    private static final java.util.Map<String, String[]> MAKE_WMI = java.util.Map.ofEntries(
+        java.util.Map.entry("Audi", new String[]{"WAU", "WA1"}), java.util.Map.entry("BMW", new String[]{"WBA", "WBS"}),
+        java.util.Map.entry("Chevrolet", new String[]{"1G1", "1GC"}), java.util.Map.entry("Citroën", new String[]{"VF7"}),
+        java.util.Map.entry("Dacia", new String[]{"UU1"}), java.util.Map.entry("Dodge", new String[]{"2C3", "1B3"}),
+        java.util.Map.entry("Fiat", new String[]{"ZFA", "NM4"}), java.util.Map.entry("Ford", new String[]{"WF0", "1FA", "NM0"}),
+        java.util.Map.entry("GAZ", new String[]{"X96"}), java.util.Map.entry("GMC", new String[]{"1GT"}),
+        java.util.Map.entry("Honda", new String[]{"JHM", "1HG"}), java.util.Map.entry("Hyundai", new String[]{"KMH", "NLH"}),
+        java.util.Map.entry("Jaguar", new String[]{"SAJ"}), java.util.Map.entry("Kia", new String[]{"KNA"}),
+        java.util.Map.entry("Land Rover", new String[]{"SAL"}), java.util.Map.entry("Mercedes-Benz", new String[]{"WDD", "W1K"}),
+        java.util.Map.entry("Mini", new String[]{"WMW"}), java.util.Map.entry("Opel", new String[]{"W0L"}),
+        java.util.Map.entry("Peugeot", new String[]{"VF3"}), java.util.Map.entry("Porsche", new String[]{"WP0"}),
+        java.util.Map.entry("Ram", new String[]{"3C6"}), java.util.Map.entry("Renault", new String[]{"VF1"}),
+        java.util.Map.entry("Skoda", new String[]{"TMB"}), java.util.Map.entry("Tesla", new String[]{"5YJ"}),
+        java.util.Map.entry("Toyota", new String[]{"JTD", "4T1", "NMT"}), java.util.Map.entry("Vauxhall", new String[]{"W0V", "SED"}),
+        java.util.Map.entry("Volkswagen", new String[]{"WVW", "WVG"}), java.util.Map.entry("АвтоВАЗ", new String[]{"XTA"}),
+        java.util.Map.entry("УАЗ", new String[]{"XTT"}));
+
+    /** VIN with a fixed WMI; {@code year > 0} sets position 10 to that model year (ISO 3779 table). */
+    private static String vin(ThreadLocalRandom rng, String wmi, int year) {
 
         StringBuilder vds = new StringBuilder(5);
         for (int i = 0; i < 5; i++) vds.append(VIN_CHARS.charAt(rng.nextInt(VIN_CHARS.length())));
-        char modelYear = MODEL_YEAR_CHARS.charAt(rng.nextInt(MODEL_YEAR_CHARS.length()));
+        char modelYear = year > 0 ? MODEL_YEAR_CHARS.charAt((year - 1980) % 30)
+                                  : MODEL_YEAR_CHARS.charAt(rng.nextInt(MODEL_YEAR_CHARS.length()));
         char plant = VIN_CHARS.charAt(rng.nextInt(VIN_CHARS.length()));
         int seq = rng.nextInt(900000) + 100000;
 
@@ -207,22 +230,19 @@ public final class CommerceGen {
         return new String(partial);
     }
 
-    // vehicle — Python-repr dict (CLI prints str(dict) for non-string return types)
+    // vehicle — JSON object (was a Python-repr dict, which no JSON parser can read)
     private static String vehicle(ThreadLocalRandom rng, String loc) {
         VehicleData data = VEHICLES.getOrDefault(loc, VEHICLES.get("TR"));
         String make = data.makes[rng.nextInt(data.makes.length)];
         String[] modelPool = data.models.getOrDefault(make, new String[]{make});
         String model = modelPool[rng.nextInt(modelPool.length)];
         int year = rng.nextInt(27) + 2000;
-        String vinVal = vin(rng, loc);
+        String[] wmis = MAKE_WMI.get(make);
+        String vinVal = wmis != null ? vin(rng, wmis[rng.nextInt(wmis.length)], year) : vin(rng, loc);
         String color = data.colors[rng.nextInt(data.colors.length)];
         String fuel = data.fuel[rng.nextInt(data.fuel.length)];
 
-        return "{'make': " + pyStr(make) + ", 'model': " + pyStr(model) + ", 'year': " + year +
-            ", 'vin': " + pyStr(vinVal) + ", 'color': " + pyStr(color) + ", 'fuel': " + pyStr(fuel) + "}";
-    }
-
-    private static String pyStr(String s) {
-        return "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'";
+        return "{\"make\": " + TextUtil.json(make) + ", \"model\": " + TextUtil.json(model) + ", \"year\": " + year +
+            ", \"vin\": " + TextUtil.json(vinVal) + ", \"color\": " + TextUtil.json(color) + ", \"fuel\": " + TextUtil.json(fuel) + "}";
     }
 }

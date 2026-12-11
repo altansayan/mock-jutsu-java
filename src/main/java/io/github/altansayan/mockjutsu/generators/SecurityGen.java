@@ -107,8 +107,13 @@ public final class SecurityGen {
 
     private static String passwordHash(ThreadLocalRandom rng) {
         int cost = rng.nextInt(10, 15);
+        // bcrypt base64 carries padding bits: the 22-char salt (16 bytes) ends in one of . O e u,
+        // the 31-char hash (23 bytes) ends in every 4th alphabet character.
         StringBuilder body = new StringBuilder(53);
-        for (int i = 0; i < 53; i++) body.append(BCRYPT_ALPHABET.charAt(rng.nextInt(BCRYPT_ALPHABET.length())));
+        for (int i = 0; i < 21; i++) body.append(BCRYPT_ALPHABET.charAt(rng.nextInt(BCRYPT_ALPHABET.length())));
+        body.append(".Oeu".charAt(rng.nextInt(4)));
+        for (int i = 0; i < 30; i++) body.append(BCRYPT_ALPHABET.charAt(rng.nextInt(BCRYPT_ALPHABET.length())));
+        body.append(BCRYPT_ALPHABET.charAt(rng.nextInt(16) * 4));
         return String.format("$2b$%02d$%s", cost, body);
     }
 
@@ -163,8 +168,14 @@ public final class SecurityGen {
         String serial = bytesToHexLower(serialBytes);
 
         java.time.ZonedDateTime now = java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC);
-        java.time.ZonedDateTime notBefore = now.minusDays(rng.nextInt(30, 366));
-        int[] validityDays = {365, 397, 730};
+        java.time.ZonedDateTime notBefore = now.minusDays(rng.nextInt(1, 61));
+        // CA/B Forum BR §6.3.2 (Ballot SC-081): max TLS leaf validity 398 days; 200 from 2026-03-15,
+        // 100 from 2027-03-15, 47 from 2029-03-15.
+        java.time.LocalDate nb = notBefore.toLocalDate();
+        int limit = !nb.isBefore(java.time.LocalDate.of(2029, 3, 15)) ? 47
+                  : !nb.isBefore(java.time.LocalDate.of(2027, 3, 15)) ? 100
+                  : !nb.isBefore(java.time.LocalDate.of(2026, 3, 15)) ? 200 : 398;
+        int[] validityDays = {limit, limit - 10, Math.max(limit / 2, 30)};
         java.time.ZonedDateTime notAfter = notBefore.plusDays(validityDays[rng.nextInt(validityDays.length)]);
 
         byte[] fpBytes = new byte[32];
@@ -234,6 +245,12 @@ public final class SecurityGen {
             ipBytes(srcIp), ipBytes(dstIp)
         );
 
+        // RFC 791 header checksum and RFC 793 TCP checksum (pseudo-header) — not left as 0x0000
+        int ipCs = inetChecksum(ipHeader);
+        ipHeader[10] = (byte) (ipCs >> 8); ipHeader[11] = (byte) ipCs;
+        byte[] pseudo = concat(ipBytes(srcIp), ipBytes(dstIp), new byte[]{0x00, 0x06}, be2(tcpHeader.length + payload.length));
+        int tcpCs = inetChecksum(concat(pseudo, tcpHeader, payload));
+        tcpHeader[16] = (byte) (tcpCs >> 8); tcpHeader[17] = (byte) tcpCs;
         byte[] frame = concat(dstMac, srcMac, etherType, ipHeader, tcpHeader, payload);
         int frameLen = frame.length;
 
@@ -279,6 +296,17 @@ public final class SecurityGen {
         byte[] b = new byte[n];
         for (int i = 0; i < n; i++) b[i] = (byte) rng.nextInt(256);
         return b;
+    }
+
+    /** Internet checksum (RFC 1071). */
+    private static int inetChecksum(byte[] data) {
+        long sum = 0;
+        for (int i = 0; i < data.length; i += 2) {
+            int hi = data[i] & 0xFF, lo = i + 1 < data.length ? data[i + 1] & 0xFF : 0;
+            sum += (hi << 8) | lo;
+        }
+        while ((sum >> 16) != 0) sum = (sum & 0xFFFF) + (sum >> 16);
+        return (int) (~sum & 0xFFFF);
     }
 
     private static byte[] concat(byte[]... parts) {

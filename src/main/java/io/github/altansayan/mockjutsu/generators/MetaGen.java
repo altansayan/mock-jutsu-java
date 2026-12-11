@@ -42,7 +42,7 @@ public final class MetaGen {
     };
 
     private static final String[][] COLOR_NAMES_HEX = {
-        {"Crimson","#DC143C"}, {"Dodger Blue","#1E90FF"}, {"Emerald","#50C878"},
+        {"Crimson","#DC143C"}, {"Dodger Blue","#1E90FF"}, {"Medium Sea Green","#3CB371"},
         {"Goldenrod","#DAA520"}, {"Orchid","#DA70D6"}, {"Tomato","#FF6347"},
         {"Steel Blue","#4682B4"}, {"Coral","#FF7F50"}, {"Medium Purple","#9370DB"},
         {"Sea Green","#2E8B57"}, {"Sienna","#A0522D"}, {"Slate Gray","#708090"}
@@ -164,9 +164,9 @@ public final class MetaGen {
 
     static String ipv6(ThreadLocalRandom rng) {
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 8; i++) {   // global unicast 2000::/3
             if (i > 0) sb.append(':');
-            sb.append(String.format("%04x", rng.nextInt(0, 65536)));
+            sb.append(String.format("%04x", i == 0 ? rng.nextInt(0x2000, 0x4000) : rng.nextInt(0, 65536)));
         }
         return sb.toString();
     }
@@ -189,13 +189,17 @@ public final class MetaGen {
     private static final String[] UA_ARCHS = {"Win64; x64", "WOW64", "ARM64", "x86_64"};
 
     private static String userAgent(ThreadLocalRandom rng) {
-        String chromeV = String.format("%d.0.%d.%d", rng.nextInt(120, 127), rng.nextInt(1000, 10000), rng.nextInt(10, 100));
-        String safariV = String.format("%d.%d", rng.nextInt(530, 601), rng.nextInt(1, 41));
-        String plat = UA_PLATFORMS[rng.nextInt(UA_PLATFORMS.length)];
-        String arch = (plat.contains("Windows") || plat.contains("Linux")) ? UA_ARCHS[rng.nextInt(UA_ARCHS.length)] : "";
-        String platPart = plat + (arch.isEmpty() ? "" : "; " + arch);
-        return String.format("Mozilla/5.0 (%s) AppleWebKit/%s (KHTML, like Gecko) Chrome/%s Safari/%s",
-            platPart, safariV, chromeV, safariV);
+        // Chromium UA reduction: AppleWebKit/537.36 and Safari/537.36 frozen, Chrome MAJOR.0.0.0,
+        // Windows 10 and 11 both "Windows NT 10.0; Win64; x64". iOS browsers use WebKit (Safari UA).
+        String[] plats = {"Windows NT 10.0; Win64; x64", "Macintosh; Intel Mac OS X 10_15_7", "X11; Linux x86_64", "iPhone"};
+        String plat = plats[rng.nextInt(plats.length)];
+        if ("iPhone".equals(plat)) {
+            String[] ios = {"17_5", "17_6", "18_0", "18_1"};
+            String v = ios[rng.nextInt(ios.length)];
+            return "Mozilla/5.0 (iPhone; CPU iPhone OS " + v + " like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/"
+                + v.replace('_', '.') + " Mobile/15E148 Safari/604.1";
+        }
+        return "Mozilla/5.0 (" + plat + ") AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + rng.nextInt(120, 132) + ".0.0.0 Safari/537.36";
     }
 
     // ── JWT ───────────────────────────────────────────────────────────────────
@@ -290,7 +294,10 @@ public final class MetaGen {
 
     private static String signature(String qualifier) {
         String secret = "ninja";
-        String payload = "mock";
+        // fresh payload per call unless the caller passes one (a constant default made every value identical)
+        byte[] nonce = new byte[16];
+        ThreadLocalRandom.current().nextBytes(nonce);
+        String payload = java.util.HexFormat.of().formatHex(nonce);
         if (!qualifier.isEmpty()) {
             String[] parts = qualifier.split("\\|", 2);
             if (!parts[0].isEmpty()) secret = parts[0];

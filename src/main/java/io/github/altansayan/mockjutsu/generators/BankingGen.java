@@ -227,17 +227,14 @@ public final class BankingGen {
     // structured generate_bank_account used by the top-level "iban" type)
 
     private static String simpleIban(ThreadLocalRandom rng, String locale) {
-        String prefix; int len;
-        switch (locale) {
-            case "UK" -> { prefix = "GB"; len = 22; }
-            case "DE" -> { prefix = "DE"; len = 22; }
-            case "FR" -> { prefix = "FR"; len = 27; }
-            default   -> { prefix = "TR"; len = 26; }
-        }
-        int bodyLen = len - prefix.length() - 2;
-        String body = randomDigits(rng, bodyLen);
-        String check = FinancialGen.ibanCheckDigits(prefix, body);
-        return prefix + check + body;
+        // Canonical IBAN (registry layout + national check digits); RU is in the IBAN registry.
+        return Iban.random(rng, switch (locale) {
+            case "UK" -> "GB";
+            case "DE" -> "DE";
+            case "FR" -> "FR";
+            case "RU" -> "RU";
+            default   -> "TR";
+        });
     }
 
     // ── Bank name ─────────────────────────────────────────────────────────────
@@ -263,7 +260,7 @@ public final class BankingGen {
 
     // ── Creditor Reference (ISO 11649) ────────────────────────────────────────
 
-    private static String creditorRef(ThreadLocalRandom rng) {
+    static String creditorRef(ThreadLocalRandom rng) {
         int length = rng.nextInt(5, 15); // 5-14
         String body = "MOCKJ" + randomAlphaNum(rng, length);
         String check = FinancialGen.ibanCheckDigits("RF", body);

@@ -38,3 +38,32 @@ jobs:
         with:
           name: mockjutsu-core-java${{ matrix.java }}
           path: target/mockjutsu-core-*.jar
+
+  # The Java port is checked against the standards (spec-rule catalogue in mock-jutsu-api),
+  # not against the Python output — a parity test against Python copied its bugs before.
+  spec-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: altansayan/mock-jutsu-api
+          path: mock-jutsu-api
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+          cache: maven
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install spec-rule dependencies
+        run: pip install -e "mock-jutsu-api[validation]"
+      - name: Build JAR
+        run: mvn -B package -DskipTests -Dgpg.skip
+      - name: Dump samples and check them against the spec rules
+        run: |
+          python -c "from mockjutsu.core import ALL_TYPES; print('\n'.join(sorted(ALL_TYPES)))" > types.txt
+          JAR=$(ls target/mockjutsu-*.jar | grep -v -e sources -e javadoc | head -1)
+          java -cp "$JAR" scripts/spec/SpecDump.java io.github.altansayan.mockjutsu.Registry types.txt samples.jsonl 30
+          python mock-jutsu-api/tests/spec/port_check.py samples.jsonl

@@ -119,7 +119,8 @@ public final class HardwareGen {
         nibbles[0] = 3;
         nibbles[1] = pinLen;
         for (int i = 0; i < pinLen; i++) nibbles[2 + i] = rng.nextInt(0, 10);
-        for (int i = 2 + pinLen; i < 16; i++) nibbles[i] = rng.nextInt(0, 10);
+        // ISO 9564-1 Format 3: fill nibbles are random values 0xA–0xF (IBM "ISO Format 3").
+        for (int i = 2 + pinLen; i < 16; i++) nibbles[i] = rng.nextInt(0xA, 0x10);
         StringBuilder sb = new StringBuilder(16);
         for (int n : nibbles) sb.append(String.format("%X", n));
         return sb.toString();

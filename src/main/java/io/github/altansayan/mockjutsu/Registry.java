@@ -301,7 +301,7 @@ public final class Registry {
             throw new InvalidParameterException("Type '" + type + "' does not take a qualifier (got '" + qualifier + "')");
 
         if ("cardowner".equals(type))
-            return IdentityGen.generate("fullname", locale, qualifier).toUpperCase();
+            return IdentityGen.embossedName(IdentityGen.generate("fullname", locale, qualifier));
 
         if (IDENTITY_TYPES.contains(type))        return IdentityGen.generate(type, locale, qualifier);
         if (FINANCIAL_TYPES.contains(type))       return FinancialGen.generate(type, locale, qualifier);

@@ -244,7 +244,9 @@ public final class IntlIdsGen {
             String c1 = CURP_CONSONANTS_POOL[rng().nextInt(CURP_CONSONANTS_POOL.length)];
             String c2 = CURP_CONSONANTS_POOL[rng().nextInt(CURP_CONSONANTS_POOL.length)];
             String c3 = CURP_CONSONANTS_POOL[rng().nextInt(CURP_CONSONANTS_POOL.length)];
-            String alnum = String.valueOf(CURP_ALNUM36.charAt(rng().nextInt(CURP_ALNUM36.length())));
+            // position 17: digit → born before 2000, letter → 2000 or later (RENAPO)
+            String alnum = year < 2000 ? String.valueOf(rng().nextInt(10))
+                                       : String.valueOf((char) ('A' + rng().nextInt(26)));
             String partial = block + String.format("%02d%02d%02d", year % 100, month, day)
                            + gender + state + c1 + c2 + c3 + alnum;
             // compute check digit
@@ -490,7 +492,7 @@ public final class IntlIdsGen {
 
     // ── DK CPR ────────────────────────────────────────────────────────────────
     private static String genDkCpr() {
-        int year = rng().nextInt(1950, 2001);
+        int year = rng().nextInt(1950, 2000);   // serial 0000–3999 → 1900–1999 (CPR Office)
         int month = rng().nextInt(1, 13);
         int day = rng().nextInt(1, 29);
         int seq = rng().nextInt(0, 4000);
@@ -516,7 +518,8 @@ public final class IntlIdsGen {
             int year = rng().nextInt(1950, 2006);
             int month = rng().nextInt(1, 13);
             int day = rng().nextInt(1, 29);
-            int ind = rng().nextInt(0, 500);
+            // individual number: 000–499 → 1900–1999, 500–999 → 2000–2039 (Skatteetaten)
+            int ind = year < 2000 ? rng().nextInt(0, 500) : rng().nextInt(500, 1000);
             String partial = String.format("%02d%02d%02d%03d", day, month, year % 100, ind);
             int[] w1 = {3,7,6,1,8,9,4,5,2};
             int s1 = 0;
@@ -730,8 +733,9 @@ public final class IntlIdsGen {
 
     // ── RO CNP ────────────────────────────────────────────────────────────────
     private static String genRoCnp() {
-        int s = rng().nextBoolean() ? 1 : 2;
         int year = rng().nextInt(1950, 2006);
+        // S = sex + century: 1/2 → 1900–1999, 5/6 → 2000–2099
+        int s = (year < 2000 ? 1 : 5) + (rng().nextBoolean() ? 0 : 1);
         int month = rng().nextInt(1, 13);
         int day = rng().nextInt(1, 29);
         int county = rng().nextInt(1, 47);
@@ -770,7 +774,7 @@ public final class IntlIdsGen {
         int year = rng().nextInt(1950, 2006);
         int month = rng().nextInt(1, 13);
         int day = rng().nextInt(1, 29);
-        int encMonth = year >= 2000 ? month + 20 : month;
+        int encMonth = year >= 2000 ? month + 40 : month;   // EGN: +20 → 1800s, +40 → 2000s
         String partial = String.format("%02d%02d%02d", year % 100, encMonth, day) + randDigits(3);
         int[] w = {2,4,8,5,10,9,7,3,6};
         int s = 0;
@@ -781,8 +785,9 @@ public final class IntlIdsGen {
 
     // ── LT Asmens ─────────────────────────────────────────────────────────────
     private static String genLtAsmens() {
-        int gender = rng().nextBoolean() ? 3 : 4;
         int year = rng().nextInt(1950, 2006);
+        // first digit = sex + century: 3/4 → 1900–1999, 5/6 → 2000–2099
+        int gender = (year < 2000 ? 3 : 5) + (rng().nextBoolean() ? 0 : 1);
         int month = rng().nextInt(1, 13);
         int day = rng().nextInt(1, 29);
         String partial = gender + String.format("%02d%02d%02d", year % 100, month, day) + randDigits(3);
@@ -801,8 +806,9 @@ public final class IntlIdsGen {
 
     // ── EE IK ─────────────────────────────────────────────────────────────────
     private static String genEeIk() {
-        int gender = rng().nextBoolean() ? 3 : 4;
         int year = rng().nextInt(1950, 2006);
+        // first digit = sex + century: 3/4 → 1900–1999, 5/6 → 2000–2099
+        int gender = (year < 2000 ? 3 : 5) + (rng().nextBoolean() ? 0 : 1);
         int month = rng().nextInt(1, 13);
         int day = rng().nextInt(1, 29);
         String partial = gender + String.format("%02d%02d%02d", year % 100, month, day) + randDigits(3);
