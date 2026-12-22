@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -104,13 +106,13 @@ public final class BankingGen {
             case "sepa_ref"              -> sepaRef(rng);
             case "creditor_ref"          -> creditorRef(rng);
             case "account_type"          -> (qualifier != null && !qualifier.isBlank())
-                                               ? qualifier
+                                               ? io.github.altansayan.mockjutsu.enums.AccountType.of(qualifier).value()
                                                : pick(rng, ACCOUNT_TYPES);
             case "transaction_type"      -> pick(rng, TX_TYPES);
             case "transaction_description" -> transactionDescription(rng, locale);
             case "ifsc_code"             -> ifscCode(rng);
             case "bsb_code"              -> bsbCode(rng);
-            case "check_number"          -> String.format("%04d", rng.nextInt(1, 10000));
+            case "check_number"          -> String.format(java.util.Locale.ROOT, "%04d", rng.nextInt(1, 10000));
             case "micr_line"             -> micrLine(rng);
             case "payment_reference"     -> paymentReference(rng);
             case "account_number"        -> accountNumber(rng);
@@ -120,7 +122,7 @@ public final class BankingGen {
             case "transaction_description_masked"    -> transactionDescriptionMasked(rng, locale);
             case "check_number_masked"               -> checkNumberMasked(rng);
             case "payment_reference_masked"          -> paymentReferenceMasked();
-            default                                  -> "ERROR: Unknown banking type '" + type + "'";
+            default                                  -> throw new UnknownDataTypeException("Unknown banking type '" + type + "'");
         };
     }
 
@@ -225,17 +227,14 @@ public final class BankingGen {
     // structured generate_bank_account used by the top-level "iban" type)
 
     private static String simpleIban(ThreadLocalRandom rng, String locale) {
-        String prefix; int len;
-        switch (locale) {
-            case "UK" -> { prefix = "GB"; len = 22; }
-            case "DE" -> { prefix = "DE"; len = 22; }
-            case "FR" -> { prefix = "FR"; len = 27; }
-            default   -> { prefix = "TR"; len = 26; }
-        }
-        int bodyLen = len - prefix.length() - 2;
-        String body = randomDigits(rng, bodyLen);
-        String check = FinancialGen.ibanCheckDigits(prefix, body);
-        return prefix + check + body;
+        // Canonical IBAN (registry layout + national check digits); RU is in the IBAN registry.
+        return Iban.random(rng, switch (locale) {
+            case "UK" -> "GB";
+            case "DE" -> "DE";
+            case "FR" -> "FR";
+            case "RU" -> "RU";
+            default   -> "TR";
+        });
     }
 
     // ── Bank name ─────────────────────────────────────────────────────────────
@@ -261,7 +260,7 @@ public final class BankingGen {
 
     // ── Creditor Reference (ISO 11649) ────────────────────────────────────────
 
-    private static String creditorRef(ThreadLocalRandom rng) {
+    static String creditorRef(ThreadLocalRandom rng) {
         int length = rng.nextInt(5, 15); // 5-14
         String body = "MOCKJ" + randomAlphaNum(rng, length);
         String check = FinancialGen.ibanCheckDigits("RF", body);
@@ -286,7 +285,7 @@ public final class BankingGen {
     private static String bsbCode(ThreadLocalRandom rng) {
         String bankPrefix = pick(rng, BSB_BANK_CODES);
         int branch = rng.nextInt(0, 1000);
-        return bankPrefix + rng.nextInt(0, 10) + "-" + String.format("%03d", branch);
+        return bankPrefix + rng.nextInt(0, 10) + "-" + String.format(java.util.Locale.ROOT, "%03d", branch);
     }
 
     // ── MICR Line ─────────────────────────────────────────────────────────────
@@ -295,7 +294,7 @@ public final class BankingGen {
         String rt  = routingNumber(rng);
         int acctLen = rng.nextInt(8, 13);
         String acct = randomDigits(rng, acctLen);
-        String chk  = String.format("%04d", rng.nextInt(1, 10000));
+        String chk  = String.format(java.util.Locale.ROOT, "%04d", rng.nextInt(1, 10000));
         return "|" + rt + "| |" + acct + "| " + chk;
     }
 
@@ -335,7 +334,7 @@ public final class BankingGen {
     private static String micrLineMasked(ThreadLocalRandom rng) {
         // PCI-DSS §3.3: routing number is public (ABA directory), account segment masked
         String rt  = routingNumber(rng);
-        String chk = String.format("%04d", rng.nextInt(1, 10000));
+        String chk = String.format(java.util.Locale.ROOT, "%04d", rng.nextInt(1, 10000));
         return "|" + rt + "| |****| " + chk;
     }
 
@@ -349,7 +348,7 @@ public final class BankingGen {
     private static String checkNumberMasked(ThreadLocalRandom rng) {
         // Mask check sequence — last 2 digits visible
         int n = rng.nextInt(1, 10000);
-        String last2 = String.format("%04d", n).substring(2);
+        String last2 = String.format(java.util.Locale.ROOT, "%04d", n).substring(2);
         return "**" + last2;
     }
 

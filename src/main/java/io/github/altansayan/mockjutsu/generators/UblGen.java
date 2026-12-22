@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.Base64;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -7,9 +9,11 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class UblGen {
     private UblGen() {}
 
-    private static final String[] INVOICE_TYPES = {"SATIS", "IADE", "TEVKIFAT", "IHTIYAT", "ISTISNA"};
+    private static final String[] INVOICE_TYPES = {"SATIS", "IADE", "TEVKIFAT", "ISTISNA"};
     private static final String[] CURRENCIES = {"TRY", "EUR", "USD", "GBP"};
-    private static final int[] TAX_RATES = {0, 8, 18, 20};
+    private static final int[] TAX_RATES = {1, 10, 20};   // Turkish VAT rates in force since 2023-07-10
+    // WithholdingTaxTypeWithPercent pairs of the GİB UBL-TR code list
+    private static final String[][] WITHHOLDING = {{"603", "70"}, {"606", "90"}, {"612", "90"}, {"624", "20"}};
     private static final String[] PRODUCT_NAMES = {
         "Yazilim Lisansi", "Danismanlik Hizmeti", "Donanim Ekipmani",
         "Egitim Hizmeti", "Teknik Destek", "Proje Yonetimi",
@@ -28,71 +32,124 @@ public final class UblGen {
         return switch (type) {
             case "ubl_invoice" -> ublInvoice(rng);
             case "xmldsig"     -> xmldsig(rng);
-            default -> "ERROR: Unknown UBL type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown UBL type '" + type + "'");
         };
     }
 
-    private static final class Line {
-        int id;
-        int qty;
-        String unitCode;
-        double unitPrice;
-        double lineTotal;
-        String name;
+    /** GİB invoice number: 3 alphanumerics + year + 9-digit sequence, e.g. ABC2009123456789. */
+    private static String gibInvoiceId(ThreadLocalRandom rng, int year) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 3; i++) sb.append((char) ('A' + rng.nextInt(26)));
+        return sb.append(year).append(String.format(java.util.Locale.ROOT, "%09d", rng.nextInt(1, 1_000_000_000))).toString();
     }
 
+    private static String partyAddress(ThreadLocalRandom rng) {
+        return "      <cac:PostalAddress>\n" +
+            "        <cbc:StreetName>Örnek Sokak</cbc:StreetName>\n" +
+            "        <cbc:BuildingNumber>" + rng.nextInt(1, 201) + "</cbc:BuildingNumber>\n" +
+            "        <cbc:CitySubdivisionName>Kadıköy</cbc:CitySubdivisionName>\n" +
+            "        <cbc:CityName>İstanbul</cbc:CityName>\n" +
+            "        <cac:Country><cbc:Name>Türkiye</cbc:Name></cac:Country>\n" +
+            "      </cac:PostalAddress>\n";
+    }
+
+    private static String money(String tag, String currency, double amount) {
+        return "<cbc:" + tag + " currencyID=\"" + currency + "\">" + fmt2(amount) + "</cbc:" + tag + ">";
+    }
+
+    private static double round2(double v) {
+        return Math.round(v * 100.0) / 100.0;
+    }
+
+    /** GİB UBL-TR 1.2 e-fatura (unsigned); each invoice type carries the elements the schematron requires. */
     private static String ublInvoice(ThreadLocalRandom rng) {
         java.time.ZonedDateTime now = java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC);
-        String invoiceId = "INV-" + now.getYear() + "-" + String.format("%05d", rng.nextInt(1, 100000));
+        String invoiceId = gibInvoiceId(rng, now.getYear());
         String invoiceUuid = java.util.UUID.randomUUID().toString().toUpperCase(java.util.Locale.ROOT);
-        String issueDate = now.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd"));
-        String issueTime = now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"));
+        String issueDate = now.toLocalDate().toString();
+        String issueTime = String.format(java.util.Locale.ROOT, "%02d:%02d:%02d", now.getHour(), now.getMinute(), now.getSecond());
 
         String invoiceType = INVOICE_TYPES[rng.nextInt(INVOICE_TYPES.length)];
-        String currency    = CURRENCIES[rng.nextInt(CURRENCIES.length)];
-        int taxRate        = TAX_RATES[rng.nextInt(TAX_RATES.length)];
+        // Returns are only allowed under TEMELFATURA (or sector profiles).
+        String profileId = "IADE".equals(invoiceType) || rng.nextBoolean() ? "TEMELFATURA" : "TICARIFATURA";
+        String currency = CURRENCIES[rng.nextInt(CURRENCIES.length)];
+        int taxRate = "ISTISNA".equals(invoiceType) ? 0 : TAX_RATES[rng.nextInt(TAX_RATES.length)];
 
         int nLines = rng.nextInt(1, 6);
-        java.util.List<Line> lines = new java.util.ArrayList<>();
+        StringBuilder lineBlocks = new StringBuilder();
         double netAmount = 0.0;
         for (int i = 1; i <= nLines; i++) {
-            Line l = new Line();
-            l.id = i;
-            l.qty = rng.nextInt(1, 101);
-            l.unitPrice = Math.round(rng.nextDouble(10.0, 5000.0) * 100.0) / 100.0;
-            l.lineTotal = Math.round(l.qty * l.unitPrice * 100.0) / 100.0;
-            l.unitCode = UNIT_CODES[rng.nextInt(UNIT_CODES.length)];
-            l.name = PRODUCT_NAMES[rng.nextInt(PRODUCT_NAMES.length)];
-            lines.add(l);
-            netAmount += l.lineTotal;
+            int qty = rng.nextInt(1, 101);
+            double unitPrice = round2(rng.nextDouble(10.0, 5000.0));
+            double lineTotal = round2(qty * unitPrice);
+            netAmount += lineTotal;
+            lineBlocks.append("  <cac:InvoiceLine>\n")
+                .append("    <cbc:ID>").append(i).append("</cbc:ID>\n")
+                .append("    <cbc:InvoicedQuantity unitCode=\"").append(UNIT_CODES[rng.nextInt(UNIT_CODES.length)]).append("\">")
+                .append(qty).append("</cbc:InvoicedQuantity>\n")
+                .append("    ").append(money("LineExtensionAmount", currency, lineTotal)).append("\n")
+                .append("    <cac:Item><cbc:Name>").append(PRODUCT_NAMES[rng.nextInt(PRODUCT_NAMES.length)]).append("</cbc:Name></cac:Item>\n")
+                .append("    <cac:Price>").append(money("PriceAmount", currency, unitPrice)).append("</cac:Price>\n")
+                .append("  </cac:InvoiceLine>\n");
         }
-        netAmount = Math.round(netAmount * 100.0) / 100.0;
-        double taxAmount = Math.round(netAmount * taxRate / 100.0 * 100.0) / 100.0;
-        double grossAmount = Math.round((netAmount + taxAmount) * 100.0) / 100.0;
+        netAmount = round2(netAmount);
+        double taxAmount = round2(netAmount * taxRate / 100.0);
+        double grossAmount = round2(netAmount + taxAmount);
+        double withheld = 0.0;
+
+        String billing = "";
+        if ("IADE".equals(invoiceType)) {
+            java.time.LocalDate original = now.toLocalDate().minusDays(rng.nextInt(1, 61));
+            billing = "  <cac:BillingReference>\n" +
+                "    <cac:InvoiceDocumentReference>\n" +
+                "      <cbc:ID>" + gibInvoiceId(rng, original.getYear()) + "</cbc:ID>\n" +
+                "      <cbc:IssueDate>" + original + "</cbc:IssueDate>\n" +
+                "      <cbc:DocumentTypeCode>IADE</cbc:DocumentTypeCode>\n" +
+                "    </cac:InvoiceDocumentReference>\n" +
+                "  </cac:BillingReference>\n";
+        }
+        String exchange = "TRY".equals(currency) ? "" :
+            "  <cac:PricingExchangeRate>\n" +
+            "    <cbc:SourceCurrencyCode>" + currency + "</cbc:SourceCurrencyCode>\n" +
+            "    <cbc:TargetCurrencyCode>TRY</cbc:TargetCurrencyCode>\n" +
+            "    <cbc:CalculationRate>" + String.format(java.util.Locale.ROOT, "%.4f", rng.nextDouble(30.0, 70.0)) + "</cbc:CalculationRate>\n" +
+            "  </cac:PricingExchangeRate>\n";
+        String exemption = !"ISTISNA".equals(invoiceType) ? "" :
+            "        <cbc:TaxExemptionReasonCode>350</cbc:TaxExemptionReasonCode>\n" +
+            "        <cbc:TaxExemptionReason>Diğerleri</cbc:TaxExemptionReason>\n";
+        String withholding = "";
+        if ("TEVKIFAT".equals(invoiceType)) {
+            String[] w = WITHHOLDING[rng.nextInt(WITHHOLDING.length)];
+            withheld = round2(taxAmount * Integer.parseInt(w[1]) / 100.0);
+            withholding = "  <cac:WithholdingTaxTotal>\n" +
+                "    " + money("TaxAmount", currency, withheld) + "\n" +
+                "    <cac:TaxSubtotal>\n" +
+                "      " + money("TaxableAmount", currency, taxAmount) + "\n" +
+                "      " + money("TaxAmount", currency, withheld) + "\n" +
+                "      <cbc:Percent>" + w[1] + "</cbc:Percent>\n" +
+                "      <cac:TaxCategory>\n" +
+                "        <cac:TaxScheme><cbc:TaxTypeCode>" + w[0] + "</cbc:TaxTypeCode></cac:TaxScheme>\n" +
+                "      </cac:TaxCategory>\n" +
+                "    </cac:TaxSubtotal>\n" +
+                "  </cac:WithholdingTaxTotal>\n";
+        }
+        double payableAmount = round2(grossAmount - withheld);
 
         String supplierVkn = IdentityGen.vkn(rng);
         String customerTckn = IdentityGen.tckn(rng);
-
-        StringBuilder lineBlocks = new StringBuilder();
-        for (int i = 0; i < lines.size(); i++) {
-            Line l = lines.get(i);
-            if (i > 0) lineBlocks.append('\n');
-            lineBlocks.append("  <cac:InvoiceLine>\n")
-                .append("    <cbc:ID>").append(l.id).append("</cbc:ID>\n")
-                .append("    <cbc:InvoicedQuantity unitCode=\"").append(l.unitCode).append("\">").append(l.qty).append("</cbc:InvoicedQuantity>\n")
-                .append("    <cbc:LineExtensionAmount currencyID=\"").append(currency).append("\">").append(fmt2(l.lineTotal)).append("</cbc:LineExtensionAmount>\n")
-                .append("    <cac:Item><cbc:Name>").append(l.name).append("</cbc:Name></cac:Item>\n")
-                .append("    <cac:Price><cbc:PriceAmount currencyID=\"").append(currency).append("\">").append(fmt2(l.unitPrice)).append("</cbc:PriceAmount></cac:Price>\n")
-                .append("  </cac:InvoiceLine>");
-        }
+        String supplierId = "      <cac:PartyIdentification><cbc:ID schemeID=\"VKN\">" + supplierVkn + "</cbc:ID></cac:PartyIdentification>\n";
 
         String xml =
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
             "<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\"\n" +
             "  xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\"\n" +
-            "  xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\">\n" +
+            "  xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\"\n" +
+            "  xmlns:ext=\"urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2\"\n" +
+            "  xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">\n" +
+            "  <ext:UBLExtensions><ext:UBLExtension><ext:ExtensionContent><mj:Unsigned xmlns:mj=\"urn:mockjutsu:unsigned\"/></ext:ExtensionContent></ext:UBLExtension></ext:UBLExtensions>\n" +
             "  <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n" +
             "  <cbc:CustomizationID>TR1.2</cbc:CustomizationID>\n" +
+            "  <cbc:ProfileID>" + profileId + "</cbc:ProfileID>\n" +
             "  <cbc:ID>" + invoiceId + "</cbc:ID>\n" +
             "  <cbc:CopyIndicator>false</cbc:CopyIndicator>\n" +
             "  <cbc:UUID>" + invoiceUuid + "</cbc:UUID>\n" +
@@ -101,56 +158,70 @@ public final class UblGen {
             "  <cbc:InvoiceTypeCode>" + invoiceType + "</cbc:InvoiceTypeCode>\n" +
             "  <cbc:DocumentCurrencyCode>" + currency + "</cbc:DocumentCurrencyCode>\n" +
             "  <cbc:LineCountNumeric>" + nLines + "</cbc:LineCountNumeric>\n" +
+            billing +
+            "  <cac:Signature>\n" +
+            "    <cbc:ID schemeID=\"VKN_TCKN\">" + supplierVkn + "</cbc:ID>\n" +
+            "    <cac:SignatoryParty>\n" +
+            supplierId +
+            partyAddress(rng) +
+            "    </cac:SignatoryParty>\n" +
+            "    <cac:DigitalSignatureAttachment>\n" +
+            "      <cac:ExternalReference><cbc:URI>#Signature</cbc:URI></cac:ExternalReference>\n" +
+            "    </cac:DigitalSignatureAttachment>\n" +
+            "  </cac:Signature>\n" +
             "  <cac:AccountingSupplierParty>\n" +
             "    <cac:Party>\n" +
-            "      <cac:PartyTaxScheme>\n" +
-            "        <cbc:CompanyID>" + supplierVkn + "</cbc:CompanyID>\n" +
-            "        <cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme>\n" +
-            "      </cac:PartyTaxScheme>\n" +
+            supplierId +
+            "      <cac:PartyName><cbc:Name>Mock Jutsu Örnek A.Ş.</cbc:Name></cac:PartyName>\n" +
+            partyAddress(rng) +
+            "      <cac:PartyTaxScheme><cac:TaxScheme><cbc:Name>Kadıköy</cbc:Name></cac:TaxScheme></cac:PartyTaxScheme>\n" +
             "    </cac:Party>\n" +
             "  </cac:AccountingSupplierParty>\n" +
             "  <cac:AccountingCustomerParty>\n" +
             "    <cac:Party>\n" +
-            "      <cac:PartyIdentification>\n" +
-            "        <cbc:ID schemeID=\"TCKN\">" + customerTckn + "</cbc:ID>\n" +
-            "      </cac:PartyIdentification>\n" +
+            "      <cac:PartyIdentification><cbc:ID schemeID=\"TCKN\">" + customerTckn + "</cbc:ID></cac:PartyIdentification>\n" +
+            partyAddress(rng) +
+            "      <cac:Person><cbc:FirstName>Deneme</cbc:FirstName><cbc:FamilyName>Alıcı</cbc:FamilyName></cac:Person>\n" +
             "    </cac:Party>\n" +
             "  </cac:AccountingCustomerParty>\n" +
+            exchange +
             "  <cac:TaxTotal>\n" +
-            "    <cbc:TaxAmount currencyID=\"" + currency + "\">" + fmt2(taxAmount) + "</cbc:TaxAmount>\n" +
+            "    " + money("TaxAmount", currency, taxAmount) + "\n" +
             "    <cac:TaxSubtotal>\n" +
-            "      <cbc:TaxableAmount currencyID=\"" + currency + "\">" + fmt2(netAmount) + "</cbc:TaxableAmount>\n" +
-            "      <cbc:TaxAmount currencyID=\"" + currency + "\">" + fmt2(taxAmount) + "</cbc:TaxAmount>\n" +
+            "      " + money("TaxableAmount", currency, netAmount) + "\n" +
+            "      " + money("TaxAmount", currency, taxAmount) + "\n" +
+            "      <cbc:Percent>" + taxRate + "</cbc:Percent>\n" +
             "      <cac:TaxCategory>\n" +
-            "        <cbc:Percent>" + taxRate + "</cbc:Percent>\n" +
-            "        <cac:TaxScheme><cbc:ID>KDV</cbc:ID></cac:TaxScheme>\n" +
+            exemption +
+            "        <cac:TaxScheme><cbc:Name>KDV</cbc:Name><cbc:TaxTypeCode>0015</cbc:TaxTypeCode></cac:TaxScheme>\n" +
             "      </cac:TaxCategory>\n" +
             "    </cac:TaxSubtotal>\n" +
             "  </cac:TaxTotal>\n" +
+            withholding +
             "  <cac:LegalMonetaryTotal>\n" +
-            "    <cbc:LineExtensionAmount currencyID=\"" + currency + "\">" + fmt2(netAmount) + "</cbc:LineExtensionAmount>\n" +
-            "    <cbc:TaxExclusiveAmount currencyID=\"" + currency + "\">" + fmt2(netAmount) + "</cbc:TaxExclusiveAmount>\n" +
-            "    <cbc:TaxInclusiveAmount currencyID=\"" + currency + "\">" + fmt2(grossAmount) + "</cbc:TaxInclusiveAmount>\n" +
-            "    <cbc:PayableAmount currencyID=\"" + currency + "\">" + fmt2(grossAmount) + "</cbc:PayableAmount>\n" +
+            "    " + money("LineExtensionAmount", currency, netAmount) + "\n" +
+            "    " + money("TaxExclusiveAmount", currency, netAmount) + "\n" +
+            "    " + money("TaxInclusiveAmount", currency, grossAmount) + "\n" +
+            "    " + money("PayableAmount", currency, payableAmount) + "\n" +
             "  </cac:LegalMonetaryTotal>\n" +
-            lineBlocks + "\n" +
+            lineBlocks +
             "</Invoice>";
 
-        StringBuilder json = new StringBuilder("{");
-        json.append("\"xml\":\"").append(jsonEscape(xml)).append("\",");
-        json.append("\"invoice_id\":\"").append(invoiceId).append("\",");
-        json.append("\"uuid\":\"").append(invoiceUuid).append("\",");
-        json.append("\"issue_date\":\"").append(issueDate).append("\",");
-        json.append("\"currency\":\"").append(currency).append("\",");
-        json.append("\"invoice_type\":\"").append(invoiceType).append("\",");
-        json.append("\"tax_rate\":").append(taxRate).append(",");
-        json.append("\"net_amount\":").append(fmt2(netAmount)).append(",");
-        json.append("\"tax_amount\":").append(fmt2(taxAmount)).append(",");
-        json.append("\"gross_amount\":").append(fmt2(grossAmount)).append(",");
-        json.append("\"line_count\":").append(nLines).append(",");
-        json.append("\"ubl_version\":\"2.1\"");
-        json.append("}");
-        return json.toString();
+        return "{\"xml\":\"" + jsonEscape(xml) + "\"," +
+            "\"invoice_id\":\"" + invoiceId + "\"," +
+            "\"uuid\":\"" + invoiceUuid + "\"," +
+            "\"issue_date\":\"" + issueDate + "\"," +
+            "\"currency\":\"" + currency + "\"," +
+            "\"profile_id\":\"" + profileId + "\"," +
+            "\"invoice_type\":\"" + invoiceType + "\"," +
+            "\"tax_rate\":" + taxRate + "," +
+            "\"net_amount\":" + fmt2(netAmount) + "," +
+            "\"tax_amount\":" + fmt2(taxAmount) + "," +
+            "\"gross_amount\":" + fmt2(grossAmount) + "," +
+            "\"withholding_amount\":" + fmt2(withheld) + "," +
+            "\"payable_amount\":" + fmt2(payableAmount) + "," +
+            "\"line_count\":" + nLines + "," +
+            "\"ubl_version\":\"2.1\"}";
     }
 
     private static String fmt2(double v) {

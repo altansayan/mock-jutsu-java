@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Base64;
@@ -10,13 +12,13 @@ public final class Fido2Gen {
     private static final SecureRandom SEC = new SecureRandom();
 
     private static final String[] RP_IDS = {
-        "example.com", "login.acme.io", "auth.mockjutsu.dev", "accounts.test.org", "secure.app.localhost"
+        "example.com", "login.example.com", "auth.example.net", "accounts.example.org", "secure.app.localhost"
     };
     private static final java.util.Map<String, String> ORIGINS = java.util.Map.of(
         "example.com", "https://example.com",
-        "login.acme.io", "https://login.acme.io",
-        "auth.mockjutsu.dev", "https://auth.mockjutsu.dev",
-        "accounts.test.org", "https://accounts.test.org",
+        "login.example.com", "https://login.example.com",
+        "auth.example.net", "https://auth.example.net",
+        "accounts.example.org", "https://accounts.example.org",
         "secure.app.localhost", "http://localhost:3000"
     );
 
@@ -24,7 +26,7 @@ public final class Fido2Gen {
         return switch (type) {
             case "webauthn_credential" -> webauthnCredential();
             case "fido2_assertion"     -> fido2Assertion();
-            default -> "ERROR: Unknown FIDO2 type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown FIDO2 type '" + type + "'");
         };
     }
 
@@ -55,7 +57,7 @@ public final class Fido2Gen {
                 "\"response\":{\"clientDataJSON\":\"" + b64url(cdjBytes) + "\",\"attestationObject\":\"" + b64url(attObj) + "\"}," +
                 "\"clientExtensionResults\":{}}";
         } catch (Exception e) {
-            return "ERROR: webauthn_credential generation failed: " + e.getMessage();
+            throw new IllegalStateException("webauthn_credential generation failed: " + e.getMessage(), e);
         }
     }
 
@@ -83,7 +85,7 @@ public final class Fido2Gen {
                 "\",\"signature\":\"" + b64url(sig) + "\",\"userHandle\":\"" + b64url(userId) + "\"}," +
                 "\"clientExtensionResults\":{}}";
         } catch (Exception e) {
-            return "ERROR: fido2_assertion generation failed: " + e.getMessage();
+            throw new IllegalStateException("fido2_assertion generation failed: " + e.getMessage(), e);
         }
     }
 

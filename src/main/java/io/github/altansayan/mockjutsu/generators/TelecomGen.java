@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** Telecom — IMEI (Luhn), ICCID, IMSI, MSISDN, IMEI2. Mirrors telecom.py. */
@@ -7,9 +9,11 @@ public final class TelecomGen {
 
     private TelecomGen() {}
 
-    // RBI (Reporting Body Identifier) codes — 3GPP TS 23.003 v17.5.0 Annex B
+    // RBI (Reporting Body Identifier) codes — GSMA TS.06 Annex A (en.wikipedia "Reporting Body Identifier").
+    // 00/02–09 are test IMEIs and 98 is reserved; 10, 13, 20, 40, 55 are not allocated.
     private static final String[] RBI_CODES = {
-        "00","01","10","13","20","30","35","40","44","53","54","55","86","91","98","99"
+        "01","35","86","99",                                  // active: CTIA/PTCRB, TÜV SÜD BABT, TAF, GHA
+        "44","45","49","50","51","52","53","54","91"          // historical bodies, TACs still in service
     };
 
     // MCC/MNC pairs — ITU-T E.212
@@ -72,7 +76,7 @@ public final class TelecomGen {
             case "iccid"  -> iccid(rng, locale);
             case "imsi"   -> imsi(rng, locale);
             case "msisdn" -> msisdn(rng, locale);
-            default       -> "ERROR: Unknown telecom type '" + type + "'";
+            default       -> throw new UnknownDataTypeException("Unknown telecom type '" + type + "'");
         };
     }
 

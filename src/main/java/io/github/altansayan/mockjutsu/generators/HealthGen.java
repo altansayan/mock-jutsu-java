@@ -1,5 +1,9 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+
+import io.github.altansayan.mockjutsu.InvalidParameterException;
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -105,14 +109,16 @@ public final class HealthGen {
             case "hl7_message"            -> hl7Message(rng);
             case "fhir_patient"           -> fhirPatient(rng, locale);
             case "dicom_uid"              -> dicomUid(rng);
-            default                       -> "ERROR: Unknown health type '" + type + "'";
+            default                       -> throw new UnknownDataTypeException("Unknown health type '" + type + "'");
         };
     }
 
     private static String icd10(ThreadLocalRandom rng, String qualifier) {
         String[] entry = ICD10_POOL[rng.nextInt(ICD10_POOL.length)];
-        boolean withDesc = "desc".equalsIgnoreCase(qualifier) || "true".equalsIgnoreCase(qualifier)
-                        || "description".equalsIgnoreCase(qualifier);
+        String q = qualifier == null ? "" : qualifier.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!java.util.Set.of("", "desc", "description", "true", "false").contains(q))
+            throw new InvalidParameterException("icd10 qualifier must be 'desc'/'description'/'true'/'false', got '" + qualifier + "'");
+        boolean withDesc = q.equals("desc") || q.equals("description") || q.equals("true");
         if (withDesc)
             return "{\"code\":\"" + entry[0] + "\",\"description\":\"" + entry[1] + "\"}";
         return entry[0];
@@ -134,7 +140,7 @@ public final class HealthGen {
             d[9] = check;
             break;
         }
-        return String.format("%d%d%d %d%d%d %d%d%d%d",
+        return String.format(java.util.Locale.ROOT, "%d%d%d %d%d%d %d%d%d%d",
             d[0],d[1],d[2], d[3],d[4],d[5], d[6],d[7],d[8],d[9]);
     }
 
@@ -184,7 +190,8 @@ public final class HealthGen {
 
     static String npi(ThreadLocalRandom rng) {
         int[] d = new int[9];
-        for (int i = 0; i < 9; i++) d[i] = rng.nextInt(0, 10);
+        d[0] = rng.nextInt(1, 3);                        // CMS: NPIs are issued with first digit 1 or 2
+        for (int i = 1; i < 9; i++) d[i] = rng.nextInt(0, 10);
         StringBuilder sb = new StringBuilder("80840");
         for (int v : d) sb.append(v);
         int check = IdentityGen.luhnCheckDigit(sb.toString());
@@ -198,7 +205,7 @@ public final class HealthGen {
 
     private static String hl7Message(ThreadLocalRandom rng) {
         String ts = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
-        String dob = rng.nextInt(1940, 2001) + String.format("%02d", rng.nextInt(1, 13)) + String.format("%02d", rng.nextInt(1, 29));
+        String dob = rng.nextInt(1940, 2001) + String.format(java.util.Locale.ROOT, "%02d", rng.nextInt(1, 13)) + String.format(java.util.Locale.ROOT, "%02d", rng.nextInt(1, 29));
 
         String sendingApp = pick(rng, HL7_APPS);
         String sendingFac = pick(rng, HL7_FACILITIES);
@@ -243,7 +250,7 @@ public final class HealthGen {
         int birthYr = rng.nextInt(1940, 2006);
         int birthMo = rng.nextInt(1, 13);
         int birthDay = rng.nextInt(1, 29);
-        String birthDt = birthYr + "-" + String.format("%02d", birthMo) + "-" + String.format("%02d", birthDay);
+        String birthDt = birthYr + "-" + String.format(java.util.Locale.ROOT, "%02d", birthMo) + "-" + String.format(java.util.Locale.ROOT, "%02d", birthDay);
         String nowIso = java.time.Instant.now().atZone(ZoneOffset.UTC)
             .format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.000'Z'"));
         String patientId = java.util.UUID.randomUUID().toString();

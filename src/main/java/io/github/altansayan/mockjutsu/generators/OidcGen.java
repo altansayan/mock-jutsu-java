@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
@@ -19,10 +21,10 @@ public final class OidcGen {
                 case "oidc_token_set" -> tokenSet(rng);
                 case "jwks"           -> jwks();
                 case "oidc_token"     -> oidcToken(rng);
-                default -> "ERROR: Unknown OIDC type '" + type + "'";
+                default -> throw new UnknownDataTypeException("Unknown OIDC type '" + type + "'");
             };
         } catch (Exception e) {
-            return "ERROR: OIDC generation failed: " + e.getMessage();
+            throw new IllegalStateException("OIDC generation failed: " + e.getMessage(), e);
         }
     }
 

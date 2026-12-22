@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** Aviation & Maritime — IATA ETN, IMO number, GDS PNR code. Mirrors aviation.py. */
@@ -31,7 +33,7 @@ public final class AviationGen {
             case "iata_ticket"  -> iataTicket(rng);
             case "imo_number"   -> imoNumber(rng);
             case "pnr_code"     -> pnr(rng);
-            default -> "ERROR: Unknown aviation type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown aviation type '" + type + "'");
         };
     }
 
@@ -39,7 +41,7 @@ public final class AviationGen {
         int airline = AIRLINE_CODES[rng.nextInt(AIRLINE_CODES.length)];
         long serial = rng.nextLong(1, 1_000_000_000L);
         int check = (int) (serial % 7);
-        return String.format("%03d%09d%d", airline, serial, check);
+        return String.format(java.util.Locale.ROOT, "%03d%09d%d", airline, serial, check);
     }
 
     private static String imoNumber(ThreadLocalRandom rng) {

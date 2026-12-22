@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** Quaternion and NavMesh path generator. Mirrors gamedev.py. */
@@ -11,7 +13,7 @@ public final class GameDevGen {
         return switch (type) {
             case "quaternion"   -> quaternion(rng);
             case "navmesh_path" -> navmeshPath(rng);
-            default -> "ERROR: Unknown gamedev type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown gamedev type '" + type + "'");
         };
     }
 

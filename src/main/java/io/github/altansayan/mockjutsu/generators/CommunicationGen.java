@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** Communication — phone, email, address, plate. Mirrors communication.py. */
@@ -25,47 +27,53 @@ public final class CommunicationGen {
         "RU", new String[]{"Улица Ленина","Проспект Мира","Улица Пушкина","Невский проспект","Тверская улица","Арбат","Садовая улица"}
     );
 
+    /** National destination codes (trunk 0 dropped) and the subscriber length that follows each. */
     private static final class PhoneData {
         final String prefix;
         final String[] carriers;
-        final int localLen;
-        PhoneData(String prefix, String[] carriers, int localLen) {
-            this.prefix = prefix; this.carriers = carriers; this.localLen = localLen;
+        final int[] localLens;
+        PhoneData(String prefix, String[] carriers, int... localLens) {
+            this.prefix = prefix; this.carriers = carriers; this.localLens = localLens;
         }
     }
     private static final java.util.Map<String, PhoneData> PHONE_DATA = new java.util.HashMap<>();
     static {
-        PHONE_DATA.put("TR", new PhoneData("+90", new String[]{"532","533","542","544","505","506"}, 7));
-        PHONE_DATA.put("US", new PhoneData("+1",  new String[]{"555","212","310","415","718","312"}, 7));
-        PHONE_DATA.put("UK", new PhoneData("+44", new String[]{"7911","7800","7712","7490"}, 6));
-        PHONE_DATA.put("DE", new PhoneData("+49", new String[]{"151","160","170","171","176"}, 7));
-        PHONE_DATA.put("FR", new PhoneData("+33", new String[]{"6","7"}, 8));
-        PHONE_DATA.put("RU", new PhoneData("+7",  new String[]{"916","999","903","917","926"}, 7));
+        // Allocated mobile ranges per national plan (BTK, NANPA, Ofcom, BNetzA, ARCEP, Rossvyaz).
+        // NPA 555 is not an area code; 07911/07700 have unallocated blocks; 0151/0176 take 8 digits;
+        // FR 070–072 are not allocated.
+        PHONE_DATA.put("TR", new PhoneData("+90", new String[]{"532","533","542","544","505","506"}, 7, 7, 7, 7, 7, 7));
+        PHONE_DATA.put("US", new PhoneData("+1",  new String[]{"212","310","415","718","312","646"}, 7, 7, 7, 7, 7, 7));
+        PHONE_DATA.put("UK", new PhoneData("+44", new String[]{"7900","7800","7712","7490","7550"}, 6, 6, 6, 6, 6));
+        PHONE_DATA.put("DE", new PhoneData("+49", new String[]{"151","160","170","171","176"}, 8, 7, 7, 7, 8));
+        PHONE_DATA.put("FR", new PhoneData("+33", new String[]{"60","61","62","64","65","66","67","68","73","74","75","76","77","78"},
+                                           7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7));
+        PHONE_DATA.put("RU", new PhoneData("+7",  new String[]{"916","999","903","917","926"}, 7, 7, 7, 7, 7));
     }
 
     private static final java.util.Map<String, String[]> EMAIL_DOMAINS = java.util.Map.of(
-        "TR", new String[]{"testposta.com.tr","mock-mail.net.tr","ornek-eposta.tr","deneme-posta.org"},
-        "US", new String[]{"testmail.us","mockmail.net","samplemail.org","devtest-mail.io"},
-        "UK", new String[]{"testmail.co.uk","mockpost.org.uk","samplemail.uk","devmail.co.uk"},
-        "DE", new String[]{"testmail.de","mustermail.de","beispiel-post.de","probemail.org"},
-        "FR", new String[]{"testmail.fr","courrielfaux.fr","exemple-mail.fr","fakepost.org"},
-        "RU", new String[]{"testmail.ru","testovaya-pochta.ru","primer-mail.ru","fakepost.org"}
+        // Only names reserved by RFC 2606 §3: test mail can never reach a real mailbox.
+        "TR", new String[]{"posta.example.com","eposta.example.net","ornek.example.org"},
+        "US", new String[]{"mail.example.com","inbox.example.net","sample.example.org"},
+        "UK", new String[]{"post.example.com","mailbox.example.net","sample.example.org"},
+        "DE", new String[]{"post.example.com","muster.example.net","beispiel.example.org"},
+        "FR", new String[]{"courriel.example.com","exemple.example.net","boite.example.org"},
+        "RU", new String[]{"pochta.example.com","primer.example.net","yaschik.example.org"}
     );
     private static final String[] EMAIL_PREFIXES = {"user","test","mock","dev","demo","sandbox","ninja"};
 
     private static final String[] TR_PLATE_REGIONS;
     static {
         TR_PLATE_REGIONS = new String[81];
-        for (int i = 1; i <= 81; i++) TR_PLATE_REGIONS[i - 1] = String.format("%02d", i);
+        for (int i = 1; i <= 81; i++) TR_PLATE_REGIONS[i - 1] = String.format(java.util.Locale.ROOT, "%02d", i);
     }
     private static final String[] RU_PLATE_REGIONS = {"77","78","99","197","199"};
     private static final String[] DE_PLATE_REGIONS = {"B","M","H","HH","S","K"};
 
     private static final String UK_PLATE_LETTERS = "ABCEGHJKLMNOPRSTWXYZ";
-    private static final String UK_PLATE_RAND     = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    private static final String UK_PLATE_RAND     = "ABCDEFGHJKLMNOPRSTUVWXYZ";   // DVLA: no I or Q
     private static final String RU_PLATE_CHARS    = "ABEKMHOPCTYX";
     private static final String US_PLATE_LETTERS  = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    private static final String FR_PLATE_LETTERS  = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+    private static final String FR_PLATE_LETTERS  = "ABCDEFGHJKLMNPQRSTVWXYZ";   // SIV: no I, O, U
     private static final String DE_PLATE_LETTERS  = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     private static final String TR_PLATE_LETTERS  = "ABCDEFGHJKLMNPRSTUVYZ";
 
@@ -84,7 +92,7 @@ public final class CommunicationGen {
             case "postalcode"    -> postalCode(rng, locale);
             case "plate"         -> plate(rng, locale);
             case "email"         -> email(rng, locale);
-            default              -> "ERROR: Unknown comm type '" + type + "'";
+            default              -> throw new UnknownDataTypeException("Unknown comm type '" + type + "'");
         };
     }
 
@@ -102,9 +110,10 @@ public final class CommunicationGen {
 
     static String phone(ThreadLocalRandom rng, String locale) {
         PhoneData d = phoneData(locale);
-        String carrier = pick(rng, d.carriers);
-        String local = randomDigits(rng, d.localLen);
-        return d.prefix + carrier + local;
+        int i = rng.nextInt(d.carriers.length);
+        String local = randomDigits(rng, d.localLens[i]);
+        if ("US".equals(locale)) local = (rng.nextInt(2, 10)) + local.substring(1);   // NANP exchange starts 2–9
+        return d.prefix + d.carriers[i] + local;
     }
 
     private static String phoneAtomic(ThreadLocalRandom rng, String locale, String which) {
@@ -112,7 +121,7 @@ public final class CommunicationGen {
         return switch (which) {
             case "country" -> d.prefix;
             case "area"    -> pick(rng, d.carriers);
-            default        -> randomDigits(rng, d.localLen);
+            default        -> randomDigits(rng, d.localLens[rng.nextInt(d.localLens.length)]);
         };
     }
 
@@ -144,12 +153,21 @@ public final class CommunicationGen {
                 yield pick(rng, prefixes) + (rng.nextInt(900) + 100);
             }
             case "UK" -> {
-                String[] areas = {"SW","EC","WC","SE","E","N","NW","W","EC"};
-                String letters = randomFrom(rng, "ABCDEFGHJKLMNPRSTUVWXY", 2);
-                yield pick(rng, areas) + (rng.nextInt(9) + 1) + " " + (rng.nextInt(9) + 1) + letters;
+                // Royal Mail PAF: London districts that exist as plain numbers; inward letters never C I K M O V
+                String[] areas = {"E","N","NW","SE","SW","W"};
+                int[][] range = {{2, 18}, {2, 22}, {2, 11}, {2, 28}, {2, 20}, {2, 14}};
+                int a = rng.nextInt(areas.length);
+                String letters = randomFrom(rng, "ABDEFGHJLNPQRSTUWXYZ", 2);
+                yield areas[a] + rng.nextInt(range[a][0], range[a][1] + 1) + " " + rng.nextInt(10) + letters;
             }
-            case "FR" -> String.format("%05d", rng.nextInt(97000) + 1000);
-            case "RU" -> String.valueOf(rng.nextInt(900000) + 100000);
+            case "FR" -> {
+                // La Poste: department 01–95 (96 does not exist) or overseas 971–976
+                int[] overseas = {971, 972, 973, 974, 976};
+                int k = rng.nextInt(95 + overseas.length);
+                yield k < 95 ? String.format(java.util.Locale.ROOT, "%02d%03d", k + 1, rng.nextInt(1000))
+                             : String.format(java.util.Locale.ROOT, "%d%02d", overseas[k - 95], rng.nextInt(100));
+            }
+            case "RU" -> String.valueOf(rng.nextInt(101000, 695000));   // 101000 Moscow … 694xxx Sakhalin
             default   -> String.valueOf(rng.nextInt(90000) + 10000);
         };
     }
@@ -160,8 +178,11 @@ public final class CommunicationGen {
         return switch (locale) {
             case "TR" -> {
                 String city = pick(rng, TR_PLATE_REGIONS);
-                String letters = randomFrom(rng, TR_PLATE_LETTERS, rng.nextInt(3) + 1);
-                yield city + " " + letters + " " + (rng.nextInt(9990) + 10);
+                // KTY: 1 letter → 4–5 digits, 2 letters → 3–4, 3 letters → 2–3
+                int nl = rng.nextInt(3) + 1;
+                String letters = randomFrom(rng, TR_PLATE_LETTERS, nl);
+                int nd = new int[][]{{4, 5}, {3, 4}, {2, 3}}[nl - 1][rng.nextInt(2)];
+                yield city + " " + letters + " " + rng.nextInt((int) Math.pow(10, nd - 1), (int) Math.pow(10, nd));
             }
             case "UK" -> {
                 String region = randomFrom(rng, UK_PLATE_LETTERS, 1) + randomFrom(rng, UK_PLATE_LETTERS, 1);
@@ -176,8 +197,11 @@ public final class CommunicationGen {
                 yield city + "-" + letters + " " + (rng.nextInt(9999) + 1);
             }
             case "FR" -> {
-                String l1 = randomFrom(rng, FR_PLATE_LETTERS, 2);
-                String l2 = randomFrom(rng, FR_PLATE_LETTERS, 2);
+                String l1, l2;
+                do {   // SIV: 'SS' never used, 'WW' reserved for temporary plates
+                    l1 = randomFrom(rng, FR_PLATE_LETTERS, 2);
+                    l2 = randomFrom(rng, FR_PLATE_LETTERS, 2);
+                } while (l1.equals("SS") || l2.equals("SS") || l1.equals("WW"));
                 yield l1 + "-" + (rng.nextInt(900) + 100) + "-" + l2;
             }
             case "RU" -> {
@@ -202,7 +226,7 @@ public final class CommunicationGen {
     static String email(ThreadLocalRandom rng, String locale) {
         String[] domains = EMAIL_DOMAINS.getOrDefault(locale, EMAIL_DOMAINS.get("TR"));
         String prefix = pick(rng, EMAIL_PREFIXES);
-        int num = rng.nextInt(9900) + 100;
+        int num = rng.nextInt(9_999_900) + 100;
         return prefix + num + "@" + pick(rng, domains);
     }
 

@@ -1,5 +1,8 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.InvalidParameterException;
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** AI / Vector Database mock generator — L2-normalized float vectors. Mirrors ai_vector.py. */
@@ -13,26 +16,19 @@ public final class AiVectorGen {
     public static String generate(String type, String locale, String qualifier) {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         return switch (type) {
-            case "ai_embedding" -> {
-                int dim = 1536;
-                if (!qualifier.isEmpty()) try { dim = Math.max(1, Integer.parseInt(qualifier)); } catch (NumberFormatException ignored) {}
-                yield embedding(rng, dim);
-            }
-            case "ai_vector" -> {
-                int dim = 384;
-                if (!qualifier.isEmpty()) try { dim = Math.max(1, Integer.parseInt(qualifier)); } catch (NumberFormatException ignored) {}
-                yield embedding(rng, dim);
-            }
+            case "ai_embedding" -> embedding(rng, qualifier.isEmpty() ? 1536 : positiveInt("dims", qualifier));
+            case "ai_vector"    -> embedding(rng, qualifier.isEmpty() ? 384 : positiveInt("dims", qualifier));
             case "ai_sparse_vector" -> {
                 int dims = 10000, nnz = 128;
                 if (!qualifier.isEmpty()) {
                     String[] parts = qualifier.split("\\|", 2);
-                    try { dims = Math.max(1, Integer.parseInt(parts[0])); } catch (NumberFormatException ignored) {}
-                    if (parts.length > 1) try { nnz = Math.max(1, Integer.parseInt(parts[1])); } catch (NumberFormatException ignored) {}
+                    dims = positiveInt("dims", parts[0]);
+                    if (parts.length > 1) nnz = positiveInt("nnz", parts[1]);
                 }
+                if (nnz > dims) throw new InvalidParameterException("nnz (" + nnz + ") must not exceed dims (" + dims + ")");
                 yield sparseVector(rng, dims, nnz);
             }
-            default -> "ERROR: Unknown AI vector type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown AI vector type '" + type + "'");
         };
     }
 
@@ -88,5 +84,15 @@ public final class AiVectorGen {
         }
         sb.append("]}");
         return sb.toString();
+    }
+
+    private static int positiveInt(String name, String raw) {
+        try {
+            int v = Integer.parseInt(raw.trim());
+            if (v >= 1) return v;
+        } catch (NumberFormatException ignored) {
+            // reported below
+        }
+        throw new InvalidParameterException(name + " must be a whole number >= 1, got '" + raw + "'");
     }
 }

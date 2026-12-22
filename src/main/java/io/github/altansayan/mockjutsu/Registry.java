@@ -260,17 +260,53 @@ public final class Registry {
         "eg_tn"
     );
 
+    private static final Set<String> KNOWN_TYPES = java.util.Arrays.stream(io.github.altansayan.mockjutsu.enums.DataType.values())
+        .map(io.github.altansayan.mockjutsu.enums.DataType::key).collect(java.util.stream.Collectors.toUnmodifiableSet());
+
+    public static boolean isKnownType(String type) { return KNOWN_TYPES.contains(type); }
+
     // ── Dispatch ─────────────────────────────────────────────────────────────
 
     public static String generate(String type, String locale) {
         return generate(type, locale, "");
     }
 
+    /** Locales every type supports; {@code GB} is accepted as an alias of {@code UK}. */
+    public static final Set<String> SUPPORTED_LOCALES = Set.of("TR", "US", "UK", "DE", "FR", "RU");
+
+    /**
+     * Types that read the qualifier. A non-empty qualifier for any other type is
+     * rejected — it used to be silently ignored (2026-12 audit).
+     */
+    public static final Set<String> QUALIFIER_TYPES = Set.of(
+        "cardnum", "3ds_eci", "balance", "account_type",
+        "crypto_address", "tx_hash", "block_hash", "mnemonic",
+        "date_between", "tracking_number", "psd2_consent", "forex_rate", "icd10",
+        "tckn", "firstname", "lastname", "fullname", "patronymic", "cardowner", "age",
+        "signature", "hash", "color", "swift_mt103", "pain001", "sepa_mandate",
+        "reverse_regex", "ai_embedding", "ai_vector", "ai_sparse_vector"
+    );
+
+    /** Normalises a locale code or throws {@link InvalidParameterException} if unsupported. */
+    public static String normaliseLocale(String locale) {
+        String loc = locale == null ? "" : locale.trim().toUpperCase(java.util.Locale.ROOT);
+        if ("GB".equals(loc)) loc = "UK";
+        if (!SUPPORTED_LOCALES.contains(loc))
+            throw new InvalidParameterException("Unsupported locale '" + locale + "'. Supported: DE, FR, RU, TR, UK, US (GB is accepted as UK)");
+        return loc;
+    }
+
     public static String generate(String type, String locale, String qualifier) {
-        if (type == null || type.isEmpty()) return "ERROR: Missing DataType";
+        if (type == null || type.isBlank())
+            throw new UnknownDataTypeException("Missing data type");
+        type = type.trim().toLowerCase(java.util.Locale.ROOT);
+        locale = normaliseLocale(locale);
+        qualifier = qualifier == null ? "" : qualifier;
+        if (!qualifier.isEmpty() && !QUALIFIER_TYPES.contains(type))
+            throw new InvalidParameterException("Type '" + type + "' does not take a qualifier (got '" + qualifier + "')");
 
         if ("cardowner".equals(type))
-            return IdentityGen.generate("fullname", locale, qualifier).toUpperCase();
+            return IdentityGen.embossedName(IdentityGen.generate("fullname", locale, qualifier));
 
         if (IDENTITY_TYPES.contains(type))        return IdentityGen.generate(type, locale, qualifier);
         if (FINANCIAL_TYPES.contains(type))       return FinancialGen.generate(type, locale, qualifier);
@@ -316,6 +352,6 @@ public final class Registry {
         if (FINANCIAL_EXT_TYPES.contains(type))   return FinancialExtGen.generate(type, locale);
         if (DATETIME_TYPES.contains(type))        return DateTimeGen.generate(type, locale, qualifier);
 
-        return "ERROR: Unknown DataType '" + type + "'";
+        throw new UnknownDataTypeException("Unknown data type '" + type + "'");
     }
 }

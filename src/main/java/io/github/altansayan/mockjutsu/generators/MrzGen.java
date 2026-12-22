@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** MRZ — TD3 (passport) and TD1 (ID card) with correct check digits. Mirrors mrz.py. */
@@ -34,7 +36,7 @@ public final class MrzGen {
         return switch (type) {
             case "mrz_td3" -> td3(rng, locale);
             case "mrz_td1" -> td1(rng, locale);
-            default -> "ERROR: Unknown MRZ type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown MRZ type '" + type + "'");
         };
     }
 
@@ -42,8 +44,10 @@ public final class MrzGen {
 
     static String td3(ThreadLocalRandom rng, String locale) {
         String cc     = localeToCC(locale);
-        String fn     = IdentityGen.firstname(rng, locale, "").toUpperCase().replaceAll("[^A-Z]","");
-        String ln     = IdentityGen.lastname(rng, locale, "").toUpperCase().replaceAll("[^A-Z]","");
+        // ICAO 9303 Part 3 §6: transliterate national letters (Ü→U, Ğ→G, Кириллица→Latin) before
+        // dropping non A–Z — plain stripping erased Cyrillic names completely ("P<RUS<<<…").
+        String fn     = TextUtil.toAscii(IdentityGen.firstname(rng, locale, "")).toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z]","");
+        String ln     = TextUtil.toAscii(IdentityGen.lastname(rng, locale, "")).toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z]","");
         String number = randomDocNumber(rng);
         String dob    = randomDate(rng, true);
         String expiry = randomDate(rng, false);
@@ -65,7 +69,7 @@ public final class MrzGen {
         String compChk    = String.valueOf(mrzCheck(composite));
         String line2      = number + numChk + cc + dob + dobChk + sex + expiry + expiryChk + personal + personalChk + compChk;
 
-        String lines = line1 + " | " + line2;
+        String[] lines = {line1, line2};
         return mrzJson("TD3", lines, fn, ln, cc, number, dob, String.valueOf(sex), expiry);
     }
 
@@ -102,14 +106,15 @@ public final class MrzGen {
 
         String line3 = pad(surname + "<<" + given, 30);
 
-        String lines = line1 + " | " + line2 + " | " + line3;
+        String[] lines = {line1, line2, line3};
         String natDisplay = nationality.replaceAll("<+$", "");
         return mrzJson("TD1", lines, given, surname, natDisplay, docNo, dob, String.valueOf(sex), expiry);
     }
 
-    private static String mrzJson(String type, String lines, String fn, String ln,
+    private static String mrzJson(String type, String[] lines, String fn, String ln,
                                    String nat, String docNum, String dob, String sex, String expiry) {
-        return "{\"mrz_type\":\"" + type + "\",\"lines\":\"" + lines + "\"," +
+        // "lines" is a JSON array of the MRZ lines (was one string joined with " | ", which is not MRZ text)
+        return "{\"mrz_type\":\"" + type + "\",\"lines\":[\"" + String.join("\",\"", lines) + "\"]," +
                "\"surname\":\"" + ln + "\",\"given_names\":\"" + fn + "\"," +
                "\"nationality\":\"" + nat + "\",\"doc_number\":\"" + docNum + "\"," +
                "\"dob\":\"" + dob + "\",\"sex\":\"" + sex + "\",\"expiry\":\"" + expiry + "\"}";
@@ -137,8 +142,8 @@ public final class MrzGen {
         } else {
             yy = String.valueOf(rng.nextInt(26, 36));
         }
-        String mm = String.format("%02d", rng.nextInt(1, 13));
-        String dd = String.format("%02d", rng.nextInt(1, 29));
+        String mm = String.format(java.util.Locale.ROOT, "%02d", rng.nextInt(1, 13));
+        String dd = String.format(java.util.Locale.ROOT, "%02d", rng.nextInt(1, 29));
         return yy + mm + dd;
     }
 

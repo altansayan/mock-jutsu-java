@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.math.BigInteger;
 import java.security.SecureRandom;
 import java.util.Arrays;
@@ -18,7 +20,7 @@ public final class WalletGen {
             case "eth_wallet" -> ethWallet();
             case "btc_wallet" -> btcWallet();
             case "sol_wallet" -> solWallet();
-            default -> "ERROR: Unknown wallet type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown wallet type '" + type + "'");
         };
     }
 
@@ -37,7 +39,7 @@ public final class WalletGen {
                    "\",\"public_key\":\"04" + bytesToHex(pubkeyBytes) +
                    "\",\"address\":\"" + address + "\"}";
         } catch (Exception e) {
-            return "ERROR: eth_wallet generation failed: " + e.getMessage();
+            throw new IllegalStateException("eth_wallet generation failed: " + e.getMessage(), e);
         }
     }
 
@@ -58,23 +60,23 @@ public final class WalletGen {
                    "\",\"public_key\":\"" + bytesToHex(compressed) +
                    "\",\"address\":\"" + address + "\"}";
         } catch (Exception e) {
-            return "ERROR: btc_wallet generation failed: " + e.getMessage();
+            throw new IllegalStateException("btc_wallet generation failed: " + e.getMessage(), e);
         }
     }
 
     private static String solWallet() {
         try {
-            byte[] privKey = new byte[32];
-            SEC.nextBytes(privKey);
-            byte[] pubKey = EcCrypto.ed25519PublicKey(privKey);
+            byte[] keys = EcCrypto.ed25519KeyPair();
+            byte[] privKey = Arrays.copyOfRange(keys, 0, 32);
+            byte[] pubKey  = Arrays.copyOfRange(keys, 32, 64);
             String address = EcCrypto.base58Encode(pubKey);
-            String keypair = EcCrypto.base58Encode(concat(privKey, pubKey));
+            String keypair = EcCrypto.base58Encode(keys);
             return "{\"private_key\":\"" + bytesToHex(privKey) +
                    "\",\"public_key\":\"" + bytesToHex(pubKey) +
                    "\",\"address\":\"" + address +
                    "\",\"keypair\":\"" + keypair + "\"}";
         } catch (Exception e) {
-            return "ERROR: sol_wallet generation failed: " + e.getMessage();
+            throw new IllegalStateException("sol_wallet generation failed: " + e.getMessage(), e);
         }
     }
 
@@ -97,8 +99,6 @@ public final class WalletGen {
     }
 
     private static String bytesToHex(byte[] b) {
-        StringBuilder sb = new StringBuilder(b.length * 2);
-        for (byte v : b) sb.append(String.format("%02x", v));
-        return sb.toString();
+        return java.util.HexFormat.of().formatHex(b);
     }
 }

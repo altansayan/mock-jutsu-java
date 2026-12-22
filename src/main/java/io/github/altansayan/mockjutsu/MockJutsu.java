@@ -455,7 +455,9 @@ public final class MockJutsu {
     /**
      * Generates a single mock value for the given type and locale.
      *
-     * <p>Returns {@code "ERROR: Unknown DataType 'xyz'"} if the type is not recognised.
+     * <p>Invalid input fails loudly: an unknown type throws {@link UnknownDataTypeException};
+     * an unsupported locale, a qualifier the type does not read, or an invalid qualifier value
+     * throws {@link InvalidParameterException} (both extend {@link IllegalArgumentException}).
      *
      * @param type   the data type key (e.g. {@code "tckn"}, {@code "cardnum"}, {@code "iban"})
      * @param locale the locale code (e.g. {@code "TR"}, {@code "US"}, {@code "DE"});
@@ -472,7 +474,7 @@ public final class MockJutsu {
      *
      * <p>The qualifier meaning depends on the type:
      * <ul>
-     *   <li>{@code "cardnum"} — network key: {@code "visa"}, {@code "mc"}, {@code "amex"}, {@code "troy"} …</li>
+     *   <li>{@code "cardnum"} — network: {@code "visa"}, {@code "mastercard"}/{@code "mc"}, {@code "amex"}, {@code "diners"}, {@code "discover"}, {@code "jcb"}, {@code "unionpay"}, {@code "maestro"}, {@code "mir"}, {@code "troy"}, {@code "rupay"}</li>
      *   <li>{@code "fullname"} — gender: {@code "M"} or {@code "F"}</li>
      *   <li>{@code "mnemonic"} — word count: {@code "12"}, {@code "24"} …</li>
      * </ul>
@@ -612,8 +614,7 @@ public final class MockJutsu {
      * @see CardnumBuilder
      */
     public static String generate(DataType type, MockJutsuLocale locale, Network network) {
-        return Registry.generate(type.key(), locale == null ? "US" : locale.code(),
-                network == null ? "" : network.key());
+        return typed(type, locale, network == null ? "" : network.key(), "cardnum", "3ds_eci");
     }
 
     /**
@@ -637,8 +638,7 @@ public final class MockJutsu {
      * @see FullnameBuilder
      */
     public static String generate(DataType type, MockJutsuLocale locale, Gender gender) {
-        return Registry.generate(type.key(), locale == null ? "US" : locale.code(),
-                gender == null ? "" : gender.key());
+        return typed(type, locale, gender == null ? "" : gender.key(), "firstname", "lastname", "fullname", "patronymic", "cardowner");
     }
 
     /**
@@ -661,8 +661,7 @@ public final class MockJutsu {
      * @see HashBuilder
      */
     public static String generate(DataType type, MockJutsuLocale locale, HashAlgorithm algorithm) {
-        return Registry.generate(type.key(), locale == null ? "US" : locale.code(),
-                algorithm == null ? "" : algorithm.key());
+        return typed(type, locale, algorithm == null ? "" : algorithm.key(), "hash");
     }
 
     /**
@@ -685,8 +684,7 @@ public final class MockJutsu {
      * @see ColorBuilder
      */
     public static String generate(DataType type, MockJutsuLocale locale, ColorFormat format) {
-        return Registry.generate(type.key(), locale == null ? "US" : locale.code(),
-                format == null ? "" : format.key());
+        return typed(type, locale, format == null ? "" : format.key(), "color");
     }
 
     /**
@@ -709,8 +707,7 @@ public final class MockJutsu {
      * @see TrackingNumberBuilder
      */
     public static String generate(DataType type, MockJutsuLocale locale, Carrier carrier) {
-        return Registry.generate(type.key(), locale == null ? "US" : locale.code(),
-                carrier == null ? "" : carrier.key());
+        return typed(type, locale, carrier == null ? "" : carrier.key(), "tracking_number");
     }
 
     /**
@@ -735,8 +732,7 @@ public final class MockJutsu {
      * @see CryptoAddressBuilder
      */
     public static String generate(DataType type, MockJutsuLocale locale, CryptoCurrency currency) {
-        return Registry.generate(type.key(), locale == null ? "US" : locale.code(),
-                currency == null ? "" : currency.key());
+        return typed(type, locale, currency == null ? "" : currency.key(), "crypto_address", "tx_hash", "block_hash");
     }
 
     /**
@@ -773,6 +769,14 @@ public final class MockJutsu {
      */
     public static String masker(DataType type, String value) {
         return Masker.mask(type.key(), value);
+    }
+
+    /** A typed parameter on a type that does not take it is a mistake: signature + Network used "visa" as the secret. */
+    private static String typed(DataType type, MockJutsuLocale locale, String qualifier, String... accepts) {
+        if (!qualifier.isEmpty() && !List.of(accepts).contains(type.key()))
+            throw new InvalidParameterException("Type '" + type.key() + "' does not take this parameter (got '"
+                + qualifier + "'); it belongs to: " + String.join(", ", accepts));
+        return Registry.generate(type.key(), locale == null ? "US" : locale.code(), qualifier);
     }
 
     // ── Generate + Mask ──────────────────────────────────────────────────────
@@ -1206,7 +1210,7 @@ public final class MockJutsu {
      * {@link AccountType#MONEY_MARKET}, {@link AccountType#CD}, {@link AccountType#INVESTMENT}.
      */
     public static String generate(DataType type, MockJutsuLocale locale, AccountType accountType) {
-        return Registry.generate(type.key(), locale.code(), accountType.value());
+        return typed(type, locale, accountType == null ? "" : accountType.value(), "account_type");
     }
 
 
@@ -1238,7 +1242,7 @@ public final class MockJutsu {
          */
         @SuppressWarnings("unchecked")
         public T locale(String locale) {
-            this.locale = locale == null ? "US" : locale.toUpperCase();
+            this.locale = locale == null ? "US" : locale.toUpperCase(java.util.Locale.ROOT);
             return (T) this;
         }
 
@@ -1450,8 +1454,8 @@ public final class MockJutsu {
      * @since 1.0.0
      */
     public static final class AgeBuilder extends BaseBuilder<AgeBuilder> {
-        private int min = 0;
-        private int max = 0;
+        private Integer min;
+        private Integer max;
 
         /**
          * Sets the minimum age (inclusive). Default is 18.
@@ -1474,19 +1478,14 @@ public final class MockJutsu {
 
         @Override
         protected String qualifier() {
-            if (min > 0 || max > 0) {
-                int lo = min > 0 ? min : 18;
-                int hi = max > 0 ? max : 80;
-                return lo + "-" + hi;
-            }
-            return "";
+            return min == null && max == null ? "" : (min == null ? "" : min) + "-" + (max == null ? "" : max);
         }
     }
 
     /**
      * Fluent builder for BIP-39 mnemonic phrase generation.
      *
-     * <p>Valid word counts: 12, 15, 18, 21, 24. Any other value defaults to 12.
+     * <p>Valid word counts: 12, 15, 18, 21, 24. Any other value is rejected.
      *
      * @since 1.0.0
      */
@@ -1496,7 +1495,7 @@ public final class MockJutsu {
         /**
          * Sets the mnemonic word count. Valid values: 12, 15, 18, 21, 24.
          *
-         * @param words the number of BIP-39 words; invalid values default to 12
+         * @param words the number of BIP-39 words; any other value is rejected on generate()
          * @return this builder
          */
         public MnemonicBuilder words(int words) { this.words = words; return this; }
@@ -1517,8 +1516,8 @@ public final class MockJutsu {
      * @since 1.0.0
      */
     public static final class BalanceBuilder extends BaseBuilder<BalanceBuilder> {
-        private double min = 0;
-        private double max = 0;
+        private Double min;
+        private Double max;
 
         /** Sets the minimum balance (inclusive). */
         public BalanceBuilder min(double min) { this.min = min; return this; }
@@ -1531,12 +1530,7 @@ public final class MockJutsu {
 
         @Override
         protected String qualifier() {
-            if (min != 0 || max != 0) {
-                double lo = min != 0 ? min : 100.0;
-                double hi = max != 0 ? max : 9999.99;
-                return String.format(java.util.Locale.US, "%.2f|%.2f", lo, hi);
-            }
-            return "";
+            return min == null && max == null ? "" : (min == null ? "" : min) + "|" + (max == null ? "" : max);
         }
     }
 
@@ -1562,8 +1556,7 @@ public final class MockJutsu {
 
         @Override
         protected String qualifier() {
-            if (!from.isBlank() && !to.isBlank()) return from + "|" + to;
-            return "";
+            return from.isBlank() && to.isBlank() ? "" : from + "|" + to;
         }
     }
 

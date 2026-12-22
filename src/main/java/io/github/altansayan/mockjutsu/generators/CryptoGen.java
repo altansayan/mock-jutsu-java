@@ -1,5 +1,9 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+
+import io.github.altansayan.mockjutsu.InvalidParameterException;
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.security.SecureRandom;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -41,20 +45,28 @@ public final class CryptoGen {
 
     public static String generate(String type, String locale, String qualifier) {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
-        String q = qualifier.toLowerCase();
+        String q = qualifier.trim().toLowerCase(java.util.Locale.ROOT);
+        if (java.util.Set.of("crypto_address", "tx_hash", "block_hash").contains(type)
+                && !q.isEmpty() && !q.equals("btc") && !q.equals("eth"))
+            throw new InvalidParameterException("Unknown currency '" + qualifier + "' for '" + type + "'. Allowed: btc, eth");
         return switch (type) {
             case "btc_address"          -> btcAddress(rng);
             case "eth_address"          -> ethAddress();
             case "crypto_address"       -> "eth".equals(q) ? ethAddress() : btcAddress(rng);
             case "tx_hash"              -> "eth".equals(q) ? "0x" + randomSecHex(32) : randomSecHex(32);
-            case "block_hash"           -> "eth".equals(q) ? "0x" + randomSecHex(32) : randomSecHex(32);
+            // A Bitcoin block hash must meet the proof-of-work target: many leading zero hex digits
+            // (~19 on mainnet). Ethereum (proof of stake) has no such constraint.
+            case "block_hash"           -> "eth".equals(q) ? "0x" + randomSecHex(32)
+                                           : leadingZeros(randomSecHex(32), ThreadLocalRandom.current().nextInt(18, 21));
             case "mnemonic"             -> {
                 int words = 12;
                 if (!qualifier.isEmpty()) {
-                    try {
-                        int n = Integer.parseInt(qualifier);
-                        if (n == 12 || n == 15 || n == 18 || n == 21 || n == 24) words = n;
-                    } catch (NumberFormatException ignored) {}
+                    int n;
+                    try { n = Integer.parseInt(qualifier.trim()); }
+                    catch (NumberFormatException e) { n = -1; }
+                    if (n != 12 && n != 15 && n != 18 && n != 21 && n != 24)
+                        throw new InvalidParameterException("mnemonic words must be 12, 15, 18, 21 or 24 (BIP-39), got '" + qualifier + "'");
+                    words = n;
                 }
                 yield mnemonic(rng, words);
             }
@@ -76,7 +88,7 @@ public final class CryptoGen {
                 String hexLower = randomSecHex(20);
                 yield "0x" + hexLower.substring(0, 4) + "..." + hexLower.substring(hexLower.length() - 4);
             }
-            default -> "ERROR: Unknown crypto type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown crypto type '" + type + "'");
         };
     }
 
@@ -129,7 +141,7 @@ public final class CryptoGen {
             }
             return sb.toString();
         } catch (Exception e) {
-            return "ERROR: mnemonic generation failed: " + e.getMessage();
+            throw new IllegalStateException("mnemonic generation failed: " + e.getMessage(), e);
         }
     }
 
@@ -141,7 +153,11 @@ public final class CryptoGen {
         byte[] b = new byte[bytes];
         SEC.nextBytes(b);
         StringBuilder sb = new StringBuilder(bytes * 2);
-        for (byte v : b) sb.append(String.format("%02x", v));
+        for (byte v : b) sb.append(String.format(java.util.Locale.ROOT, "%02x", v));
         return sb.toString();
+    }
+
+    private static String leadingZeros(String hex, int zeros) {
+        return "0".repeat(zeros) + hex.substring(zeros);
     }
 }

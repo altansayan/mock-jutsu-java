@@ -1,5 +1,9 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+
+import io.github.altansayan.mockjutsu.InvalidParameterException;
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class EcommerceGen {
@@ -46,34 +50,53 @@ public final class EcommerceGen {
             case "category"        -> pick(rng, CATEGORIES);
             case "rating"          -> rating(rng);
             case "dhl_tracking"    -> dhlTracking(rng);
-            default -> "ERROR: Unknown ecommerce type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown ecommerce type '" + type + "'");
         };
     }
 
     private static String trackingNumber(ThreadLocalRandom rng, String carrier) {
-        return switch (carrier.toLowerCase()) {
+        return switch (carrier.toLowerCase(java.util.Locale.ROOT)) {
             case "fedex" -> fedexTracking(rng);
             case "ups"   -> upsTracking(rng);
             case "dhl"   -> dhlTracking(rng);
-            default      -> uspsTracking(rng); // usps or empty
+            case "usps", "" -> uspsTracking(rng);
+            default -> throw new InvalidParameterException(
+                "Unknown carrier '" + carrier + "'. Allowed: dhl, fedex, ups, usps");
         };
     }
 
+    // FedEx Express: 11 digits + check digit — weights 3,1,7 repeating, sum mod 11, mod 10.
+    // Source of both carrier algorithms: jkeen/tracking_number_data, verified with its sample numbers.
     private static String fedexTracking(ThreadLocalRandom rng) {
-        int len = rng.nextBoolean() ? 12 : 15;
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < len; i++) sb.append(rng.nextInt(10));
-        return sb.toString();
+        StringBuilder sb = new StringBuilder(12);
+        for (int i = 0; i < 11; i++) sb.append(rng.nextInt(10));
+        return sb.append(fedexCheck(sb)).toString();
     }
 
+    static int fedexCheck(CharSequence body) {
+        int[] weights = {3, 1, 7};
+        int sum = 0;
+        for (int i = 0; i < 11; i++) sum += (body.charAt(i) - '0') * weights[i % 3];
+        return sum % 11 % 10;
+    }
+
+    // UPS: 1Z + 6 shipper characters + 2-digit service + 7-digit package number + check digit = 18.
     private static String upsTracking(ThreadLocalRandom rng) {
-        String chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
         StringBuilder sb = new StringBuilder("1Z");
-        for (int i = 0; i < 6; i++) sb.append(chars.charAt(rng.nextInt(chars.length())));
-        sb.append(String.format("%02d", rng.nextInt(100)));
-        for (int i = 0; i < 8; i++) sb.append(chars.charAt(rng.nextInt(chars.length())));
-        sb.append(rng.nextInt(10));
-        return sb.toString();
+        for (int i = 0; i < 6; i++) sb.append(ORD_CHARS.charAt(rng.nextInt(ORD_CHARS.length())));
+        for (int i = 0; i < 9; i++) sb.append(rng.nextInt(10));
+        return sb.append(upsCheck(sb.substring(2))).toString();
+    }
+
+    /** Letters count as (ASCII − 3) mod 10; every second character counts twice; mod 10. */
+    static int upsCheck(String body) {
+        int sum = 0;
+        for (int i = 0; i < body.length(); i++) {
+            char c = body.charAt(i);
+            int v = c <= '9' ? c - '0' : (c - 3) % 10;
+            sum += i % 2 == 0 ? v : 2 * v;
+        }
+        return (10 - sum % 10) % 10;
     }
 
     // SKU: {2-4 uppercase letters}-{4-8 digits}
@@ -95,13 +118,25 @@ public final class EcommerceGen {
         return sb.toString();
     }
 
-    // USPS tracking: {prefix(2)}{19 digits}{Luhn check digit} = 22 chars
+    // USPS IMpb: {prefix(2)}{19 digits}{MOD 10 check digit} = 22 chars.
+    // Check digit per USPS Publication 199 v29 §4.6 — from the right, even positions ×3,
+    // odd positions ×1 (GS1 weighting), NOT Luhn. Worked example: 9212391234567812345670.
     private static String uspsTracking(ThreadLocalRandom rng) {
         String prefix = USPS_PREFIXES[rng.nextInt(USPS_PREFIXES.length)];
         StringBuilder sb = new StringBuilder(prefix);
         for (int i = 0; i < 19; i++) sb.append(rng.nextInt(10));
-        sb.append(luhnCheck(sb.toString()));
+        sb.append(uspsMod10(sb.toString()));
         return sb.toString();
+    }
+
+    /** USPS Publication 199 §4.6 MOD 10 over the payload (check digit excluded). */
+    static int uspsMod10(String payload) {
+        int even = 0, odd = 0;
+        for (int i = payload.length() - 1, pos = 0; i >= 0; i--, pos++) {
+            int d = payload.charAt(i) - '0';
+            if (pos % 2 == 0) even += d; else odd += d;
+        }
+        return (10 - (even * 3 + odd) % 10) % 10;
     }
 
     // DHL: JD{8 digits}{Luhn check digit} — check digit computed over the 8 digits only

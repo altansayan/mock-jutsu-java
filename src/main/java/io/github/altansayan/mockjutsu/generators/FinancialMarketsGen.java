@@ -1,5 +1,9 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+
+import io.github.altansayan.mockjutsu.InvalidParameterException;
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** Capital markets — ISIN, CUSIP, SEDOL, LEI, FIX, PSD2. Mirrors financial_markets.py. */
@@ -18,7 +22,8 @@ public final class FinancialMarketsGen {
         "XOM","BKNG","DE","ZTS","CI","CB","SO","GE","MMM","MDT"
     };
     private static final String FIGI_NSIN_CHARS = "0123456789BCDFGHJKLMNPQRSTVWXYZ";
-    private static final String[] FIGI_PREFIXES = {"BB","BL","BM","BN","BP","BQ","BR","BS","BT","BV"};
+    // OMG FIGI 1.0: prefix must not be BS, BM, GG, GB, GH, KY or VG (ISIN collision guard).
+    private static final String[] FIGI_PREFIXES = {"BB","BL","BN","BP","BQ","BR","BT","BV"};
     private static final String[] FOREX_MAJORS = {"EUR","USD","GBP","JPY","AUD","CAD","CHF","NZD","SEK","NOK","DKK","SGD","HKD","MXN","ZAR","TRY","RUB","CNY","INR","BRL"};
 
     private static final java.util.Map<String, double[]> FOREX_RATES = new java.util.HashMap<>();
@@ -36,14 +41,17 @@ public final class FinancialMarketsGen {
     }
 
     private static final java.util.Map<String, String[]> RIC_EXCHANGES = java.util.Map.of(
-        "TR", new String[]{"IS","ISTE"}, "US", new String[]{"O","N","A","OQ"},
-        "UK", new String[]{"L","LN"}, "DE", new String[]{"DE","F","XETR"},
-        "FR", new String[]{"PA","P"}, "RU", new String[]{"MM","RTS"}
+        // LSEG RIC suffixes (.ISTE, .LN, .XETR do not exist; .P is NYSE Arca, not Paris)
+        "TR", new String[]{"IS"}, "US", new String[]{"O","N","A","OQ"},
+        "UK", new String[]{"L"}, "DE", new String[]{"DE","F"},
+        "FR", new String[]{"PA"}, "RU", new String[]{"MM"}
     );
     private static final java.util.Map<String, String[]> MIC_CODES_BY_LOCALE = java.util.Map.of(
-        "TR", new String[]{"XIST","XETK"}, "US", new String[]{"XNYS","XNAS","XASE","ARCX","BATS"},
-        "UK", new String[]{"XLON","XAIM"}, "DE", new String[]{"XETR","XFRA","XBER"},
-        "FR", new String[]{"XPAR","XEUR"}, "RU", new String[]{"MISX","RTSX"}
+        // Active ISO 10383 MICs: XETK does not exist, XAIM is Borsa Italiana's expired AIM
+        // (London AIM = AIMX), XEUR is Eurex Deutschland.
+        "TR", new String[]{"XIST"}, "US", new String[]{"XNYS","XNAS","XASE","ARCX","BATS"},
+        "UK", new String[]{"XLON","AIMX"}, "DE", new String[]{"XETR","XFRA","XBER","XEUR"},
+        "FR", new String[]{"XPAR","ALXP"}, "RU", new String[]{"MISX","RTSX"}
     );
     private static final java.util.Map<String, String[]> STOCK_EXCHANGES_BY_LOCALE = java.util.Map.of(
         "TR", new String[]{"Borsa İstanbul"},
@@ -130,10 +138,10 @@ public final class FinancialMarketsGen {
             case "option_contract"   -> optionContract(rng);
             case "bond_yield"        -> String.format(java.util.Locale.US, "%.2f", 0.01 + rng.nextInt(1500) / 100.0);
             case "coupon_rate"       -> String.format(java.util.Locale.US, "%.2f", rng.nextInt(1201) / 100.0);
-            case "settlement_date"   -> settlementDate(rng);
+            case "settlement_date"   -> settlementDate(rng, locale);
             case "portfolio_id"      -> portfolioId(rng);
             case "portfolio_id_masked" -> portfolioIdMasked(rng);
-            default                  -> "ERROR: Unknown markets type '" + type + "'";
+            default                  -> throw new UnknownDataTypeException("Unknown markets type '" + type + "'");
         };
     }
 
@@ -141,15 +149,14 @@ public final class FinancialMarketsGen {
 
     static String isin(ThreadLocalRandom rng, String locale) {
         String cc = ISIN_COUNTRY.getOrDefault(locale, "US");
-        StringBuilder nsin = new StringBuilder(9);
-        for (int i = 0; i < 9; i++) {
-            if (i == 0 && rng.nextInt(4) == 0) {
-                nsin.append(ISIN_NSIN_ALPHA.charAt(rng.nextInt(ISIN_NSIN_ALPHA.length())));
-            } else {
-                nsin.append((char) ('0' + rng.nextInt(10)));
-            }
-        }
-        String payload = cc + nsin;
+        // NSIN per ANNA allocation rules: US = CUSIP, GB = 00 + SEDOL, DE = 000 + WKN, FR = 000 + SICOVAM
+        String n = nsin(rng, locale);
+        String body = switch (locale) {
+            case "UK" -> "00" + n;
+            case "DE", "FR" -> "000" + n;
+            default -> n;
+        };
+        String payload = cc + body;
 
         StringBuilder numeric = new StringBuilder();
         for (char c : payload.toCharArray()) {
@@ -236,7 +243,7 @@ public final class FinancialMarketsGen {
         for (int i = 0; i < numStr.length(); i++) {
             mod = (mod * 10 + (numStr.charAt(i) - '0')) % 97;
         }
-        return String.format("%02d", 98 - mod);
+        return String.format(java.util.Locale.ROOT, "%02d", 98 - mod);
     }
 
     // ── FIX 4.4 New Order Single (MsgType=D) ─────────────────────────────────
@@ -282,7 +289,7 @@ public final class FinancialMarketsGen {
         for (int i = 0; i < beforeChecksum.length(); i++) checksum += beforeChecksum.charAt(i);
         checksum %= 256;
 
-        return beforeChecksum + "10=" + String.format("%03d", checksum) + SOH;
+        return beforeChecksum + "10=" + String.format(java.util.Locale.ROOT, "%03d", checksum) + SOH;
     }
 
     // ── PSD2 / Open Banking JWS ───────────────────────────────────────────────
@@ -309,7 +316,10 @@ public final class FinancialMarketsGen {
 
         Double parsedAmount = null;
         if (!qualifier.isEmpty()) {
-            try { parsedAmount = Double.parseDouble(qualifier); } catch (NumberFormatException ignored) {}
+            try { parsedAmount = Double.parseDouble(qualifier.trim()); }
+            catch (NumberFormatException e) { parsedAmount = -1.0; }
+            if (parsedAmount <= 0)
+                throw new InvalidParameterException("psd2_consent amount must be a positive number, got '" + qualifier + "'");
         }
         double amountVal = parsedAmount != null ? parsedAmount : rng.nextDouble(10.0, 9999.99);
         String creditorName = pick(rng, PSD2_CREDITOR_NAMES);
@@ -342,7 +352,7 @@ public final class FinancialMarketsGen {
 
     private static String creditorId(ThreadLocalRandom rng, String locale) {
         if ("UK".equals(locale)) {
-            String sort = String.format("%02d-%02d-%02d",
+            String sort = String.format(java.util.Locale.ROOT, "%02d-%02d-%02d",
                 rng.nextInt(10, 100), rng.nextInt(10, 100), rng.nextInt(10, 100));
             String acct = String.valueOf(rng.nextInt(10000000, 100000000));
             return sort + acct;
@@ -390,12 +400,19 @@ public final class FinancialMarketsGen {
             String payload = sb.toString();
             return payload + cusipCheck(payload);
         }
-        if ("UK".equals(locale)) {
-            String sedolChars = "0123456789BCDFGHJKLMNPQRSTVWXYZ";
+        if ("UK".equals(locale)) return sedol(rng);   // old all-digit or new letter-first SEDOL
+        if ("DE".equals(locale)) {                     // WKN: 6 chars, digits + letters except I and O
+            String wkn = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ";
             StringBuilder sb = new StringBuilder(6);
-            for (int i = 0; i < 6; i++) sb.append(sedolChars.charAt(rng.nextInt(sedolChars.length())));
-            String payload = sb.toString();
-            return payload + sedolCheck(payload);
+            for (int i = 0; i < 6; i++) sb.append(wkn.charAt(rng.nextInt(wkn.length())));
+            return sb.toString();
+        }
+        if ("FR".equals(locale)) return String.format(java.util.Locale.ROOT, "%06d", rng.nextInt(1_000_000));   // SICOVAM code
+        if ("RU".equals(locale)) {
+            String a = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+            StringBuilder sb = new StringBuilder("000A");
+            for (int i = 0; i < 5; i++) sb.append(a.charAt(rng.nextInt(a.length())));
+            return sb.toString();
         }
         return randomAlphaNum(rng, 9);
     }
@@ -410,18 +427,26 @@ public final class FinancialMarketsGen {
     }
 
     private static String forexRate(ThreadLocalRandom rng, String pairStr) {
-        if (pairStr.contains("/")) {
-            String[] parts = pairStr.toUpperCase(java.util.Locale.ROOT).split("/", -1);
-            if (parts.length == 2) {
-                double[] range = FOREX_RATES.get(parts[0] + "/" + parts[1]);
-                if (range != null) {
-                    double v = range[0] + (range[1] - range[0]) * rng.nextDouble();
-                    return String.format(java.util.Locale.US, "%.4f", v);
-                }
-            }
+        String raw = pairStr == null ? "" : pairStr.trim().toUpperCase(java.util.Locale.ROOT).replace("/", "").replace("-", "");
+        if (raw.isEmpty()) {
+            String[] keys = FOREX_RATES.keySet().toArray(new String[0]);
+            java.util.Arrays.sort(keys);
+            double[] range = FOREX_RATES.get(keys[rng.nextInt(keys.length)]);
+            return String.format(java.util.Locale.US, "%.4f", range[0] + (range[1] - range[0]) * rng.nextDouble());
         }
-        double v = 0.5 + rng.nextDouble() * 149.5;
-        return String.format(java.util.Locale.US, "%.4f", v);
+        if (raw.length() == 6) {
+            String base = raw.substring(0, 3), quote = raw.substring(3);
+            double[] range = FOREX_RATES.get(base + "/" + quote);
+            if (range != null)
+                return String.format(java.util.Locale.US, "%.4f", range[0] + (range[1] - range[0]) * rng.nextDouble());
+            double[] inverse = FOREX_RATES.get(quote + "/" + base);
+            if (inverse != null)
+                return String.format(java.util.Locale.US, "%.6f", 1.0 / (inverse[0] + (inverse[1] - inverse[0]) * rng.nextDouble()));
+        }
+        java.util.List<String> supported = new java.util.ArrayList<>(FOREX_RATES.keySet());
+        java.util.Collections.sort(supported);
+        throw new InvalidParameterException("Unsupported currency pair '" + pairStr + "'. Supported (and their inverses): "
+            + String.join(", ", supported));
     }
 
     // ── RIC (Reuters Instrument Code) ────────────────────────────────────────
@@ -437,18 +462,20 @@ public final class FinancialMarketsGen {
 
     private static String optionContract(ThreadLocalRandom rng) {
         String ticker = pick(rng, STOCK_TICKERS);
-        java.time.LocalDate expiry = java.time.LocalDate.now().plusDays(rng.nextInt(7, 366));
+        // Listed options expire on a business day (weeklies Friday, monthlies third Friday)
+        java.time.LocalDate expiry = java.time.LocalDate.now().plusDays(rng.nextInt(7, 366))
+            .with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.FRIDAY));
         String expiryStr = expiry.format(java.time.format.DateTimeFormatter.ofPattern("yyMMdd"));
         char cp = rng.nextBoolean() ? 'C' : 'P';
         int strike = rng.nextInt(500, 50001) * 100;
-        return String.format("%s%s%c%08d", ticker, expiryStr, cp, strike);
+        return String.format(java.util.Locale.ROOT, "%s%s%c%08d", ticker, expiryStr, cp, strike);
     }
 
     // ── Settlement Date — T+1/T+2/T+3 weighted, weekends skipped ────────────
 
-    private static String settlementDate(ThreadLocalRandom rng) {
-        int r = rng.nextInt(100);
-        int settleT = r < 20 ? 1 : (r < 80 ? 2 : 3);
+    private static String settlementDate(ThreadLocalRandom rng, String locale) {
+        // US T+1 (SEC Rule 15c6-1, 2024-05-28); TR/UK/EU/RU T+2 (EU/UK move to T+1 on 2027-10-11)
+        int settleT = "US".equals(locale) ? 1 : 2;
         java.time.LocalDate target = java.time.LocalDate.now();
         int bdays = 0;
         while (bdays < settleT) {

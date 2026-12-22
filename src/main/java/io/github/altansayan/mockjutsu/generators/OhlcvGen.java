@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -20,14 +22,15 @@ public final class OhlcvGen {
     private static final java.util.Map<String, Integer> INTERVAL_SECS = java.util.Map.of(
         "1m", 60, "5m", 300, "15m", 900, "1h", 3600, "4h", 14400, "1d", 86400
     );
-    private static final double BASE_DAILY_VOL = 0.25;
+    // 25 % is an annualised volatility; daily σ = 0.25 / √252 ≈ 1.6 % (using 0.25 as daily gave 20–70 % candles)
+    private static final double BASE_DAILY_VOL = 0.25 / Math.sqrt(252);
 
     public static String generate(String type, String locale) {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         return switch (type) {
             case "ohlcv_candles" -> ohlcvCandles(rng);
             case "market_tick"   -> marketTick(rng);
-            default -> "ERROR: Unknown OHLCV type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown OHLCV type '" + type + "'");
         };
     }
 
@@ -115,7 +118,7 @@ public final class OhlcvGen {
 
         ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
         String ts = now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.")) +
-            String.format("%03d", now.getNano() / 1_000_000) + "Z";
+            String.format(java.util.Locale.ROOT, "%03d", now.getNano() / 1_000_000) + "Z";
 
         return String.format(java.util.Locale.US,
             "{\"symbol\":\"%s\",\"timestamp\":\"%s\",\"price\":%s,\"size\":%d," +

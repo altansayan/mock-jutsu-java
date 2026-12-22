@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** Causal Event-Sourcing & CDC generator. Mirrors event_sourcing.py. */
@@ -57,7 +59,7 @@ public final class EventSourcingGen {
         return switch (type) {
             case "event_stream" -> eventStream(rng);
             case "cdc_event"    -> cdcEvent(rng);
-            default -> "ERROR: Unknown event sourcing type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown event sourcing type '" + type + "'");
         };
     }
 
@@ -102,7 +104,7 @@ public final class EventSourcingGen {
 
     private static String formatTs(java.time.ZonedDateTime ts, ThreadLocalRandom rng) {
         String base = ts.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"));
-        return base + "." + String.format("%03d", rng.nextInt(1000)) + "Z";
+        return base + "." + String.format(java.util.Locale.ROOT, "%03d", rng.nextInt(1000)) + "Z";
     }
 
     private static String nextState(ThreadLocalRandom rng, String current) {

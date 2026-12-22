@@ -1,5 +1,8 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.InvalidParameterException;
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -29,7 +32,7 @@ public final class DateTimeGen {
             case "time_only"       -> timeOnly(rng);
             case "past_datetime"   -> pastDatetime(rng);
             case "future_datetime" -> futureDatetime(rng);
-            default -> "ERROR: Unknown datetime type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown datetime type '" + type + "'");
         };
     }
 
@@ -44,13 +47,21 @@ public final class DateTimeGen {
     private static String dateBetween(ThreadLocalRandom rng, String qualifier) {
         LocalDate start = LocalDate.now().minusYears(5);
         LocalDate end   = LocalDate.now();
-        if (!qualifier.isEmpty() && qualifier.contains("|")) {
+        if (!qualifier.isEmpty()) {
             String[] parts = qualifier.split("\\|", 2);
-            try { start = LocalDate.parse(parts[0].trim()); } catch (Exception ignored) {}
-            if (parts.length > 1) try { end = LocalDate.parse(parts[1].trim()); } catch (Exception ignored) {}
+            boolean noStart = parts[0].isBlank(), noEnd = parts.length < 2 || parts[1].isBlank();
+            try {
+                if (!noStart) start = LocalDate.parse(parts[0].trim());
+                if (!noEnd)   end   = LocalDate.parse(parts[1].trim());
+                // one-sided range: the missing side stays within 5 years of the given one
+                if (noEnd && start.isAfter(end))   end = start.plusYears(5);
+                if (noStart && end.isBefore(start.plusYears(5))) start = end.minusYears(5);
+            } catch (java.time.format.DateTimeParseException e) {
+                throw new InvalidParameterException("date_between qualifier must be 'YYYY-MM-DD|YYYY-MM-DD', got '" + qualifier + "'");
+            }
         }
         long range = end.toEpochDay() - start.toEpochDay();
-        if (range <= 0) return start.format(DATE_FMT);
+        if (range < 0) throw new InvalidParameterException("date_between: start " + start + " is after end " + end);
         return start.plusDays(rng.nextLong(0, range + 1)).format(DATE_FMT);
     }
 
@@ -69,7 +80,7 @@ public final class DateTimeGen {
     }
 
     private static String timeOnly(ThreadLocalRandom rng) {
-        return String.format("%02d:%02d:%02d", rng.nextInt(24), rng.nextInt(60), rng.nextInt(60));
+        return String.format(java.util.Locale.ROOT, "%02d:%02d:%02d", rng.nextInt(24), rng.nextInt(60), rng.nextInt(60));
     }
 
     private static String pastDatetime(ThreadLocalRandom rng) {

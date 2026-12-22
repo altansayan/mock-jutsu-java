@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -15,7 +17,7 @@ public final class TelemetryGen {
         return switch (type) {
             case "fdr_record"      -> fdrRecord(rng);
             case "drone_telemetry" -> droneTelemetry(rng);
-            default -> "ERROR: Unknown telemetry type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown telemetry type '" + type + "'");
         };
     }
 
@@ -125,6 +127,6 @@ public final class TelemetryGen {
         java.time.ZonedDateTime z = java.time.Instant.now().atZone(java.time.ZoneOffset.UTC);
         String base = z.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"));
         int millis = z.getNano() / 1_000_000;
-        return base + "." + String.format("%03d", millis) + "Z";
+        return base + "." + String.format(java.util.Locale.ROOT, "%03d", millis) + "Z";
     }
 }

@@ -11,9 +11,11 @@ package io.github.altansayan.mockjutsu.enums;
  *   <li>{@link #TROY}     — 16-digit, starts with {@code 9792} (Turkey)</li>
  *   <li>{@link #MIR}      — 16-digit, starts with {@code 2200-2204} (Russia)</li>
  *   <li>{@link #JCB}      — 16-digit, starts with {@code 3528-3589} (Japan)</li>
- *   <li>{@link #DISCOVER} — 16-digit, starts with {@code 6011} or {@code 65}</li>
+ *   <li>{@link #DISCOVER} — 16-digit, starts with {@code 6011}, {@code 644-649} or {@code 65}</li>
  *   <li>{@link #UNIONPAY} — 16-digit, starts with {@code 62} (China)</li>
- *   <li>{@link #MAESTRO}  — 13-19 digit, starts with {@code 6304}</li>
+ *   <li>{@link #MAESTRO}  — 16-digit, starts with {@code 5018}, {@code 5020}, {@code 5038}, {@code 5893}, {@code 6304}, {@code 6759}, {@code 6761-6763}</li>
+ *   <li>{@link #DINERS}   — 14-digit, starts with {@code 30}, {@code 36}, {@code 38-39}</li>
+ *   <li>{@link #RUPAY}    — 16-digit, starts with {@code 60}, {@code 65}, {@code 81-82}, {@code 508}</li>
  * </ul>
  *
  * <p><b>Tip (VS Code):</b> Press {@code Ctrl+Space} at the network parameter position
@@ -42,7 +44,7 @@ public enum Network {
     /** Visa — 16-digit, starts with 4. */
     VISA("visa"),
 
-    /** Mastercard — 16-digit, starts with 5. */
+    /** Mastercard — 16-digit, starts with 51-55 or 2221-2720. */
     MC("mc"),
 
     /** American Express — 15-digit, starts with 3. */
@@ -51,20 +53,32 @@ public enum Network {
     /** Troy (Turkey) — 16-digit, starts with 9792. */
     TROY("troy"),
 
-    /** Mir (Russia) — 16-digit, starts with 2. */
+    /** Mir (Russia) — 16-digit, starts with 2200-2204. */
     MIR("mir"),
 
-    /** JCB (Japan) — 16-digit, starts with 35. */
+    /** JCB (Japan) — 16-digit, starts with 3528-3589. */
     JCB("jcb"),
 
-    /** Discover — 16-digit, starts with 6011 or 65. */
+    /** Discover — 16-digit, starts with 6011, 644-649 or 65. */
     DISCOVER("discover"),
 
     /** UnionPay (China) — 16-digit, starts with 62. */
     UNIONPAY("unionpay"),
 
-    /** Maestro (debit) — variable length, starts with 6. */
-    MAESTRO("maestro");
+    /** Maestro (debit) — 16-digit, starts with 5018, 5020, 5038, 5893, 6304, 6759 or 6761-6763. */
+    MAESTRO("maestro"),
+
+    /**
+     * Diners Club International — 14-digit, starts with {@code 30}, {@code 36}, {@code 38} or {@code 39}.
+     * @since 1.1.0
+     */
+    DINERS("diners"),
+
+    /**
+     * RuPay (India) — 16-digit, starts with {@code 60}, {@code 65}, {@code 81}, {@code 82} or {@code 508}.
+     * @since 1.1.0
+     */
+    RUPAY("rupay");
 
     private final String key;
 
@@ -80,17 +94,18 @@ public enum Network {
     /**
      * Parses a network string to the corresponding enum constant, case-insensitive.
      * Accepts both the enum name ({@code "VISA"}) and the key ({@code "visa"}).
-     * Falls back to {@link #VISA} if the value is {@code null}, blank, or unrecognised.
+     * {@code null} or blank gives {@link #VISA}; an unknown value throws InvalidParameterException.
      *
      * @param network a network string such as {@code "visa"}, {@code "MC"}, {@code "amex"}
      * @return the matching enum constant, or {@link #VISA} as the default
      */
     public static Network of(String network) {
         if (network == null || network.isBlank()) return VISA;
-        String lower = network.trim().toLowerCase();
+        // same aliases as the "cardnum" qualifier: mastercard, american express, union pay, …
+        String key = io.github.altansayan.mockjutsu.generators.FinancialGen.normaliseNetwork(network);
         for (Network n : values()) {
-            if (n.key.equals(lower) || n.name().equalsIgnoreCase(lower)) return n;
+            if (io.github.altansayan.mockjutsu.generators.FinancialGen.normaliseNetwork(n.key).equals(key)) return n;
         }
-        return VISA;
+        throw new io.github.altansayan.mockjutsu.InvalidParameterException("Unknown card network '" + network + "'");
     }
 }

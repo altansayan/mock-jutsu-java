@@ -1,15 +1,16 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * IoT — RFID, NFC, IR, MQTT, LoRa. Mirrors iot.py.
  *
- * NOTE ON OUTPUT FORMAT: iot.py's dict-returning functions (rfid_tag, ndef_uri,
- * ndef_text, apdu, nfc_tag, ir_nec, ir_rc5, ir_raw) are printed by the Python CLI
- * via str(dict) — Python repr syntax: single-quoted strings, True/False, None,
- * unquoted numbers, dict insertion order. Only mqtt_payload calls json.dumps()
- * itself and is therefore real compact JSON (double quotes, true/false/lowercase).
+ * OUTPUT FORMAT: structured types (rfid_tag, ndef_uri, ndef_text, apdu, nfc_tag, ir_nec,
+ * ir_rc5, ir_raw, mqtt_payload) return JSON objects. Until 2026-12 most of them returned a
+ * Python-repr string (single quotes, True/None) copied from the Python CLI's str(dict) —
+ * no JSON parser could read it.
  */
 public final class IoTGen {
     private IoTGen() {}
@@ -48,8 +49,7 @@ public final class IoTGen {
         {"00:02", "18", "MIFARE Classic 4K", "4096"},
         {"03:44", "20", "MIFARE DESFire EV1", "8192"},
         {"00:44", "20", "MIFARE Plus SL3", "4096"},
-        {"00:04", "28", "MIFARE Plus SL1", "1024"},
-        {"03:04", "60", "MIFARE DESFire", "4096"},
+        {"00:04", "08", "MIFARE Plus SL1", "2048"},   // NXP AN10833: SL1 SAK 08/18 (0x28, 0x60 are not these products)
     };
 
     // NFC Forum URI RTD v1.0 prefix codes -> prefix strings
@@ -68,10 +68,10 @@ public final class IoTGen {
     }
 
     private static final String[] URI_HOSTS = {
-        "example.com", "api.example.org", "shop.test.io",
-        "auth.demo.net", "pay.service.co", "device.iot.local",
-        "hub.connect.app", "data.edge.tech", "link.tag.cloud",
-        "nfc.reader.dev"
+        "example.com", "api.example.org", "shop.example.net",
+        "auth.example.com", "pay.example.com", "device.example.net",
+        "hub.example.org", "data.example.net", "link.example.com",
+        "nfc.example.org"
     };
 
     // EMVCo AIDs + ISO 7816-5 registered AIDs
@@ -146,7 +146,7 @@ public final class IoTGen {
             case "ir_raw"              -> irRaw(rng);
             case "mqtt_payload"        -> mqttPayload(rng);
             case "lora_packet"         -> loraPacket(rng);
-            default -> "ERROR: Unknown IoT type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown IoT type '" + type + "'");
         };
     }
 
@@ -161,7 +161,9 @@ public final class IoTGen {
             for (int i = 1; i < 7; i++) raw[i] = (byte) rng.nextInt(256);
         } else {
             raw = new byte[4];
-            for (int i = 0; i < 4; i++) raw[i] = (byte) rng.nextInt(256);
+            do {   // 0x88 is the cascade tag — never the first byte of a single-size UID
+                for (int i = 0; i < 4; i++) raw[i] = (byte) rng.nextInt(256);
+            } while ((raw[0] & 0xFF) == 0x88);
         }
         return hexColon(raw);
     }
@@ -170,7 +172,7 @@ public final class IoTGen {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < raw.length; i++) {
             if (i > 0) sb.append(':');
-            sb.append(String.format("%02X", raw[i] & 0xFF));
+            sb.append(String.format(java.util.Locale.ROOT, "%02X", raw[i] & 0xFF));
         }
         return sb.toString();
     }
@@ -216,18 +218,18 @@ public final class IoTGen {
         return rng.nextLong() & mask;
     }
 
-    // ── RFID Tag — Python-repr dict {uid, standard, frequency_mhz, memory_bytes[, epc]} ──
+    // ── RFID Tag — JSON {uid, standard, frequency_mhz, memory_bytes[, epc]} ──
 
     private static String rfidTag(ThreadLocalRandom rng) {
         String[] profile = pick(rng, RFID_PROFILES);
         String std = profile[0], freq = profile[1], mem = profile[2];
         StringBuilder sb = new StringBuilder("{");
-        sb.append("'uid': ").append(pyStr(rfidUid(rng))).append(", ");
-        sb.append("'standard': ").append(pyStr(std)).append(", ");
-        sb.append("'frequency_mhz': ").append(freq).append(", ");
-        sb.append("'memory_bytes': ").append(mem);
+        sb.append("\"uid\": ").append(pyStr(rfidUid(rng))).append(", ");
+        sb.append("\"standard\": ").append(pyStr(std)).append(", ");
+        sb.append("\"frequency_mhz\": ").append(freq).append(", ");
+        sb.append("\"memory_bytes\": ").append(mem);
         if (std.contains("18000")) {
-            sb.append(", 'epc': ").append(pyStr(epc(rng)));
+            sb.append(", \"epc\": ").append(pyStr(epc(rng)));
         }
         sb.append("}");
         return sb.toString();
@@ -254,8 +256,8 @@ public final class IoTGen {
     }
 
     private static String ndefUriRepr(String rawHex, String decoded, int prefixCode) {
-        return "{'raw_hex': " + pyStr(rawHex) + ", 'decoded': " + pyStr(decoded) +
-            ", 'tnf': 1, 'type': 'U', 'prefix_code': " + pyStr(String.format("0x%02X", prefixCode)) + "}";
+        return "{\"raw_hex\": " + pyStr(rawHex) + ", \"decoded\": " + pyStr(decoded) +
+            ", \"tnf\": 1, \"type\": \"U\", \"prefix_code\": " + pyStr(String.format(java.util.Locale.ROOT, "0x%02X", prefixCode)) + "}";
     }
 
     // ── NDEF Text ─────────────────────────────────────────────────────────────
@@ -292,8 +294,8 @@ public final class IoTGen {
         raw[0] = (byte) 0xD1; raw[1] = 0x01; raw[2] = (byte) payload.length; raw[3] = 0x54;
         System.arraycopy(payload, 0, raw, 4, payload.length);
 
-        return "{'raw_hex': " + pyStr(bytesToHexUpper(raw)) + ", 'decoded': " + pyStr(text) +
-            ", 'lang': " + pyStr(lang) + ", 'tnf': 1, 'type': 'T', 'encoding': 'UTF-8'}";
+        return "{\"raw_hex\": " + pyStr(bytesToHexUpper(raw)) + ", \"decoded\": " + pyStr(text) +
+            ", \"lang\": " + pyStr(lang) + ", \"tnf\": 1, \"type\": \"T\", \"encoding\": \"UTF-8\"}";
     }
 
     // ── APDU ──────────────────────────────────────────────────────────────────
@@ -303,19 +305,19 @@ public final class IoTGen {
             String[] aid = pick(rng, EMVCO_AIDS);
             String aidHex = aid[0], aidName = aid[1];
             int lc = aidHex.length() / 2;
-            StringBuilder hexStr = new StringBuilder("00 A4 04 00 ").append(String.format("%02X", lc));
+            StringBuilder hexStr = new StringBuilder("00 A4 04 00 ").append(String.format(java.util.Locale.ROOT, "%02X", lc));
             for (int i = 0; i < aidHex.length(); i += 2) hexStr.append(' ').append(aidHex, i, i + 2);
             hexStr.append(" 00");
-            return "{'cla': '00', 'ins': 'A4', 'p1': '04', 'p2': '00', 'lc': " + pyStr(String.format("%02X", lc)) +
-                ", 'data': " + pyStr(aidHex) + ", 'le': '00', 'hex': " + pyStr(hexStr.toString()) +
-                ", 'description': " + pyStr("SELECT AID — " + aidName) + "}";
+            return "{\"cla\": \"00\", \"ins\": \"A4\", \"p1\": \"04\", \"p2\": \"00\", \"lc\": " + pyStr(String.format(java.util.Locale.ROOT, "%02X", lc)) +
+                ", \"data\": " + pyStr(aidHex) + ", \"le\": \"00\", \"hex\": " + pyStr(hexStr.toString()) +
+                ", \"description\": " + pyStr("SELECT AID — " + aidName) + "}";
         }
         String[] g = pick(rng, APDU_GENERAL);
         String cla = g[0], ins = g[1], p1 = g[2], p2 = g[3], desc = g[4];
-        String le = String.format("%02X", rng.nextInt(256));
+        String le = String.format(java.util.Locale.ROOT, "%02X", rng.nextInt(256));
         String hex = cla + " " + ins + " " + p1 + " " + p2 + " " + le;
-        return "{'cla': " + pyStr(cla) + ", 'ins': " + pyStr(ins) + ", 'p1': " + pyStr(p1) + ", 'p2': " + pyStr(p2) +
-            ", 'le': " + pyStr(le) + ", 'data': None, 'hex': " + pyStr(hex) + ", 'description': " + pyStr(desc) + "}";
+        return "{\"cla\": " + pyStr(cla) + ", \"ins\": " + pyStr(ins) + ", \"p1\": " + pyStr(p1) + ", \"p2\": " + pyStr(p2) +
+            ", \"le\": " + pyStr(le) + ", \"data\": null, \"hex\": " + pyStr(hex) + ", \"description\": " + pyStr(desc) + "}";
     }
 
     // ── NFC Tag ───────────────────────────────────────────────────────────────
@@ -339,9 +341,12 @@ public final class IoTGen {
         String ndefRawHex = bytesToHexUpper(raw);
         String ndefDecoded = prefixStr + uriSuffix;
 
-        return "{'uid': " + pyStr(nfcUid(rng)) + ", 'atqa': " + pyStr(atqa) + ", 'sak': " + pyStr(sak) +
-            ", 'type': " + pyStr(tagType) + ", 'capacity_bytes': " + capacity +
-            ", 'ndef_message': " + pyStr(ndefRawHex) + ", 'ndef_decoded': " + pyStr(ndefDecoded) + "}";
+        byte[] nxp = new byte[7];   // all tag profiles are NXP parts: manufacturer byte 0x04 (ISO/IEC 7816-6)
+        nxp[0] = 0x04;
+        for (int i = 1; i < 7; i++) nxp[i] = (byte) rng.nextInt(256);
+        return "{\"uid\": " + pyStr(hexColon(nxp)) + ", \"atqa\": " + pyStr(atqa) + ", \"sak\": " + pyStr(sak) +
+            ", \"type\": " + pyStr(tagType) + ", \"capacity_bytes\": " + capacity +
+            ", \"ndef_message\": " + pyStr(ndefRawHex) + ", \"ndef_decoded\": " + pyStr(ndefDecoded) + "}";
     }
 
     // ── IR NEC ────────────────────────────────────────────────────────────────
@@ -351,10 +356,10 @@ public final class IoTGen {
         int command = rng.nextInt(256);
         int invAddr = (~address) & 0xFF;
         int invCmd  = (~command) & 0xFF;
-        String hex = String.format("%02X%02X%02X%02X", address, invAddr, command, invCmd);
+        String hex = String.format(java.util.Locale.ROOT, "%02X%02X%02X%02X", address, invAddr, command, invCmd);
         return String.format(java.util.Locale.ROOT,
-            "{'address': '0x%02X', 'command': '0x%02X', 'inv_address': '0x%02X', 'inv_command': '0x%02X', " +
-            "'hex': '%s', 'checksum_valid': True, 'carrier_hz': %d, 'protocol': 'NEC'}",
+            "{\"address\": \"0x%02X\", \"command\": \"0x%02X\", \"inv_address\": \"0x%02X\", \"inv_command\": \"0x%02X\", " +
+            "\"hex\": \"%s\", \"checksum_valid\": true, \"carrier_hz\": %d, \"protocol\": \"NEC\"}",
             address, command, invAddr, invCmd, hex, NEC_CARRIER_HZ);
     }
 
@@ -365,9 +370,9 @@ public final class IoTGen {
         int command = rng.nextInt(128);
         int toggle  = rng.nextInt(2);
         String frameBits = rc5FrameBits(system, command, toggle);
-        return "{'system': " + system + ", 'system_name': " + pyStr(RC5_SYSTEMS.get(system)) +
-            ", 'command': " + command + ", 'toggle': " + toggle +
-            ", 'frame_bits': " + pyStr(frameBits) + ", 'carrier_hz': " + RC5_CARRIER_HZ + ", 'protocol': 'RC-5'}";
+        return "{\"system\": " + system + ", \"system_name\": " + pyStr(RC5_SYSTEMS.get(system)) +
+            ", \"command\": " + command + ", \"toggle\": " + toggle +
+            ", \"frame_bits\": " + pyStr(frameBits) + ", \"carrier_hz\": " + RC5_CARRIER_HZ + ", \"protocol\": \"RC-5\"}";
     }
 
     private static String rc5FrameBits(int system, int command, int toggle) {
@@ -420,7 +425,7 @@ public final class IoTGen {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < words.size(); i++) {
             if (i > 0) sb.append(' ');
-            sb.append(String.format("%04X", words.get(i)));
+            sb.append(String.format(java.util.Locale.ROOT, "%04X", words.get(i)));
         }
         return sb.toString();
     }
@@ -449,7 +454,7 @@ public final class IoTGen {
         psb.append("]");
 
         return String.format(java.util.Locale.ROOT,
-            "{'carrier_hz': %d, 'address': '0x%02X', 'command': '0x%02X', 'pulses': %s, 'pulse_count': %d}",
+            "{\"carrier_hz\": %d, \"address\": \"0x%02X\", \"command\": \"0x%02X\", \"pulses\": %s, \"pulse_count\": %d}",
             NEC_CARRIER_HZ, address, command, psb, pulses.size());
     }
 
@@ -459,18 +464,18 @@ public final class IoTGen {
         String sensorType = MQTT_SENSOR_TYPES[rng.nextInt(MQTT_SENSOR_TYPES.length)];
         String readings;
         switch (sensorType) {
-            case "temperature" -> readings = String.format(java.util.Locale.US,
-                "{\"celsius\":%.2f,\"fahrenheit\":%.2f}",
-                rng.nextDouble(-40.0, 85.0), rng.nextDouble(-40.0, 85.0) * 9 / 5 + 32);
+            case "temperature" -> {   // °F is derived from the same °C reading
+                double c = rng.nextDouble(-40.0, 85.0);
+                readings = String.format(java.util.Locale.US, "{\"celsius\":%.2f,\"fahrenheit\":%.2f}", c, c * 9 / 5 + 32);
+            }
             case "humidity" -> readings = String.format(java.util.Locale.US,
                 "{\"percent\":%.2f}", rng.nextDouble(0.0, 100.0));
             case "pressure" -> readings = String.format(java.util.Locale.US,
                 "{\"hpa\":%.2f}", rng.nextDouble(900.0, 1100.0));
-            case "motion" -> readings = String.format(
-                "{\"detected\":%s,\"count\":%d}", rng.nextBoolean() ? "true" : "false", rng.nextInt(0, 51));
+            case "motion" -> readings = String.format(java.util.Locale.ROOT, "{\"detected\":%s,\"count\":%d}", rng.nextBoolean() ? "true" : "false", rng.nextInt(0, 51));
             case "light" -> readings = String.format(java.util.Locale.US,
                 "{\"lux\":%.1f}", rng.nextDouble(0.0, 100000.0));
-            case "co2" -> readings = String.format("{\"ppm\":%d}", rng.nextInt(400, 5001));
+            case "co2" -> readings = String.format(java.util.Locale.ROOT, "{\"ppm\":%d}", rng.nextInt(400, 5001));
             default -> readings = String.format(java.util.Locale.US, "{\"volts\":%.3f}", rng.nextDouble(0.0, 5.0));
         }
         int offsetSec = rng.nextInt(7 * 24 * 3600);
@@ -500,13 +505,13 @@ public final class IoTGen {
         byte[] mic = randomBytes(rng, 4);
 
         StringBuilder sb = new StringBuilder();
-        sb.append(String.format("%02x", mhdr));
-        for (byte b : devAddr) sb.append(String.format(" %02x", b & 0xFF));
-        sb.append(String.format(" %02x", fctrl));
-        for (byte b : fcnt) sb.append(String.format(" %02x", b & 0xFF));
-        sb.append(String.format(" %02x", fport));
-        for (byte b : payload) sb.append(String.format(" %02x", b & 0xFF));
-        for (byte b : mic) sb.append(String.format(" %02x", b & 0xFF));
+        sb.append(String.format(java.util.Locale.ROOT, "%02x", mhdr));
+        for (byte b : devAddr) sb.append(String.format(java.util.Locale.ROOT, " %02x", b & 0xFF));
+        sb.append(String.format(java.util.Locale.ROOT, " %02x", fctrl));
+        for (byte b : fcnt) sb.append(String.format(java.util.Locale.ROOT, " %02x", b & 0xFF));
+        sb.append(String.format(java.util.Locale.ROOT, " %02x", fport));
+        for (byte b : payload) sb.append(String.format(java.util.Locale.ROOT, " %02x", b & 0xFF));
+        for (byte b : mic) sb.append(String.format(java.util.Locale.ROOT, " %02x", b & 0xFF));
         return sb.toString();
     }
 
@@ -522,13 +527,13 @@ public final class IoTGen {
         return arr[rng.nextInt(arr.length)];
     }
 
-    private static String pyStr(String s) {
-        return "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'";
+    private static String pyStr(String s) {   // JSON string literal (name kept for call sites)
+        return TextUtil.json(s);
     }
 
     private static String bytesToHexUpper(byte[] b) {
         StringBuilder sb = new StringBuilder();
-        for (byte x : b) sb.append(String.format("%02X", x & 0xFF));
+        for (byte x : b) sb.append(String.format(java.util.Locale.ROOT, "%02X", x & 0xFF));
         return sb.toString();
     }
 

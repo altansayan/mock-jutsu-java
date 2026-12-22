@@ -77,11 +77,13 @@ class AlgorithmTest {
     }
 
     @Test
-    void cardnumMcStartsWith5() {
+    void cardnumMcInIinRange() {
+        // ISO/IEC 7812 registry: Mastercard is 51-55 AND 2221-2720 (2-series, since 2017)
         var rng = ThreadLocalRandom.current();
-        for (int i = 0; i < 50; i++) {
+        for (int i = 0; i < 200; i++) {
             String card = FinancialGen.cardnum(rng, "TR", "mc");
-            assertTrue(card.startsWith("5"), "Mastercard must start with 5: " + card);
+            int p2 = Integer.parseInt(card.substring(0, 2)), p4 = Integer.parseInt(card.substring(0, 4));
+            assertTrue((p2 >= 51 && p2 <= 55) || (p4 >= 2221 && p4 <= 2720), "Mastercard IIN: " + card);
             assertEquals(16, card.length());
             assertTrue(isLuhnValid(card));
         }
@@ -197,12 +199,14 @@ class AlgorithmTest {
 
     @RepeatedTest(20)
     void mrzTd3Line2Is44Chars() {
-        String json = MrzGen.generate("mrz_td3", "TR");
-        int s = json.indexOf("\"lines\":\"") + "\"lines\":\"".length();
-        int e = json.indexOf("\",\"surname\"");
-        String[] parts = json.substring(s, e).split(" \\| ");
-        assertEquals(44, parts[0].length());
-        assertEquals(44, parts[1].length());
+        // ICAO 9303 TD3: "lines" is a JSON array of 2 × 44 chars from A–Z 0–9 <, name field not empty
+        for (String loc : new String[]{"TR", "US", "UK", "DE", "FR", "RU"}) {
+            String json = MrzGen.generate("mrz_td3", loc);
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("\"lines\":\\[\"([A-Z0-9<]{44})\",\"([A-Z0-9<]{44})\"\\]").matcher(json);
+            assertTrue(m.find(), "TD3 lines must be a 2x44 JSON array: " + json);
+            assertNotEquals("<<<<<<<<<<", m.group(1).substring(5, 15), "empty name field: " + json);
+        }
     }
 
     // ── PIN Block ─────────────────────────────────────────────────────────────
@@ -222,6 +226,30 @@ class AlgorithmTest {
         String pb = HardwareGen.pinBlockFmt3(ThreadLocalRandom.current());
         assertEquals(16, pb.length());
         assertEquals('3', pb.charAt(0));
+        // ISO 9564-1 Format 3: every fill nibble is a random value A–F (this test used to stop at
+        // the first character, so the 0–9 fill bug could not make it fail)
+        int pinLen = Integer.parseInt(pb.substring(1, 2), 16);
+        assertTrue(pinLen >= 4 && pinLen <= 12);
+        for (int i = 2; i < 2 + pinLen; i++) assertTrue(Character.isDigit(pb.charAt(i)), pb);
+        for (int i = 2 + pinLen; i < 16; i++) assertTrue("ABCDEF".indexOf(pb.charAt(i)) >= 0, "fill must be A-F: " + pb);
+    }
+
+    @org.junit.jupiter.api.Test
+    void rvnrPublishedVector() {
+        // de.wikipedia "Versicherungsnummer": 15 070649 C 103 → check digit 3
+        assertEquals(3, IdentityGen.rvnrCheckDigit("15070649C10"));
+    }
+
+    @org.junit.jupiter.api.Test
+    void sepaCreditorIdBundesbankVector() {
+        // Deutsche Bundesbank test creditor id DE98ZZZ09999999999: check digits over national id + DE00
+        assertEquals("98", FinancialGen.ibanCheckDigits("DE", "09999999999"));
+    }
+
+    @org.junit.jupiter.api.Test
+    void frenchRibKeyVector() {
+        // FR14 2004 1010 0505 0001 3M02 606 — clé RIB 06
+        assertEquals("06", Iban.ribKey("20041", "01005", "0500013M026"));
     }
 
     // ── EMV ───────────────────────────────────────────────────────────────────
@@ -383,9 +411,9 @@ class AlgorithmTest {
     }
 
     @Test
-    void unknownTypeReturnsError() {
-        String result = MockJutsu.generate("nonexistent_type_xyz", "TR");
-        assertTrue(result.startsWith("ERROR:"));
+    void unknownTypeThrows() {
+        assertThrows(io.github.altansayan.mockjutsu.UnknownDataTypeException.class,
+            () -> MockJutsu.generate("nonexistent_type_xyz", "TR"));
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

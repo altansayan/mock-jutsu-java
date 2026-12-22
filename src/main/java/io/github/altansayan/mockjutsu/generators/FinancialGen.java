@@ -1,5 +1,9 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+
+import io.github.altansayan.mockjutsu.InvalidParameterException;
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.concurrent.ThreadLocalRandom;
@@ -13,20 +17,48 @@ public final class FinancialGen {
 
     // ── Card networks & BINs ──────────────────────────────────────────────────
 
-    // network key -> {prefixes (each a digit-string alternative), length}
-    private static final String[] NETWORK_KEYS = {"visa","mc","amex","troy","jcb","discover","unionpay","mir","maestro"};
-    private static final String[][] NETWORK_PREFIXES = {
-        {"4"},
-        {"51","52","53","54","55"},
-        {"34","37"},
-        {"9792"},
-        {"352","358"},
-        {"6011","65"},
-        {"62"},
-        {"2200","2201","2202"},
-        {"6304","6759"}
+    // IIN ranges per ISO/IEC 7812 registry (https://en.wikipedia.org/wiki/Payment_card_number).
+    // Each range is {low, high, prefixLength}; a range is picked uniformly, then a prefix inside it.
+    private static final String[] NETWORK_KEYS = {
+        "visa","mastercard","amex","diners","discover","jcb","unionpay","maestro","mir","troy","rupay"};
+    private static final int[][][] NETWORK_RANGES = {
+        {{4,4,1}},
+        {{51,55,2},{2221,2720,4}},
+        {{34,34,2},{37,37,2}},
+        {{30,30,2},{36,36,2},{38,39,2}},
+        {{6011,6011,4},{644,649,3},{65,65,2}},
+        {{3528,3589,4}},
+        {{62,62,2}},
+        {{5018,5018,4},{5020,5020,4},{5038,5038,4},{5893,5893,4},{6304,6304,4},{6759,6759,4},{6761,6763,4}},
+        {{2200,2204,4}},
+        {{9792,9792,4}},
+        {{60,60,2},{65,65,2},{81,82,2},{508,508,3}},
     };
-    private static final int[] NETWORK_LENGTHS = {16,16,15,16,16,16,16,16,16};
+    private static final int[] NETWORK_LENGTHS = {16,16,15,14,16,16,16,16,16,16,16};
+    private static final java.util.Map<String,String> NETWORK_ALIASES = java.util.Map.ofEntries(
+        java.util.Map.entry("mc","mastercard"), java.util.Map.entry("mastercard","mastercard"),
+        java.util.Map.entry("amex","amex"), java.util.Map.entry("americanexpress","amex"),
+        java.util.Map.entry("diners","diners"), java.util.Map.entry("dinersclub","diners"),
+        java.util.Map.entry("dinersclubinternational","diners"),
+        java.util.Map.entry("unionpay","unionpay"), java.util.Map.entry("chinaunionpay","unionpay"),
+        java.util.Map.entry("cup","unionpay"),
+        java.util.Map.entry("visa","visa"), java.util.Map.entry("discover","discover"),
+        java.util.Map.entry("jcb","jcb"), java.util.Map.entry("maestro","maestro"),
+        java.util.Map.entry("mir","mir"), java.util.Map.entry("troy","troy"), java.util.Map.entry("rupay","rupay"));
+
+    /**
+     * Maps any accepted spelling ("MasterCard", "american express", "mc") to a canonical key.
+     * Empty means the default (visa). Unknown networks throw — never a silent Visa fallback.
+     */
+    public static String normaliseNetwork(String network) {
+        if (network == null || network.isBlank()) return "visa";
+        String key = network.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        String canonical = NETWORK_ALIASES.get(key);
+        if (canonical == null)
+            throw new InvalidParameterException("Unknown card network '" + network + "'. Allowed: "
+                + String.join(", ", NETWORK_KEYS) + " (aliases: mc, american express, diners club, union pay, cup)");
+        return canonical;
+    }
 
     private static final String[] CARD_TYPES   = {"Credit","Debit"};
     private static final String[] CARD_STATUS  = {"Active","Blocked","Expired"};
@@ -59,7 +91,7 @@ public final class FinancialGen {
             case "cvv4"         -> String.valueOf(rng.nextInt(1000, 10000));
             case "issuer"       -> issuer(rng, locale);
             case "expiry"       -> expiry(rng);
-            case "expirymonth"  -> String.format("%02d", rng.nextInt(1, 13));
+            case "expirymonth"  -> String.format(java.util.Locale.ROOT, "%02d", rng.nextInt(1, 13));
             case "expiryyear"   -> String.valueOf(rng.nextInt(0, 6) + (java.time.LocalDate.now().getYear() % 100));
             case "pin"          -> String.valueOf(rng.nextInt(1000, 10000));
             case "balance"      -> balance(rng, locale, qualifier);
@@ -71,7 +103,7 @@ public final class FinancialGen {
             case "emv_qr_pos"   -> emvQrPos(rng, locale);
             case "3ds_cavv"     -> cavv();
             case "3ds_eci"      -> eci(rng, qualifier);
-            default             -> "ERROR: Unknown financial type '" + type + "'";
+            default             -> throw new UnknownDataTypeException("Unknown financial type '" + type + "'");
         };
     }
 
@@ -82,12 +114,10 @@ public final class FinancialGen {
     }
 
     static String cardnum(ThreadLocalRandom rng, String locale, String network) {
-        String key = network.isEmpty() ? "visa" : network.toLowerCase();
-        int idx = -1;
-        for (int i = 0; i < NETWORK_KEYS.length; i++) if (NETWORK_KEYS[i].equals(key)) { idx = i; break; }
-        if (idx < 0) idx = 0; // unknown network -> visa, matching Python's dict.get(..., CARD_NETWORKS["visa"])
-        String[] prefixOptions = NETWORK_PREFIXES[idx];
-        String prefix = prefixOptions[rng.nextInt(prefixOptions.length)];
+        String key = normaliseNetwork(network);
+        int idx = java.util.Arrays.asList(NETWORK_KEYS).indexOf(key);
+        int[] range = NETWORK_RANGES[idx][rng.nextInt(NETWORK_RANGES[idx].length)];
+        String prefix = String.format(java.util.Locale.ROOT, "%0" + range[2] + "d", rng.nextInt(range[0], range[1] + 1));
         int length = NETWORK_LENGTHS[idx];
         StringBuilder sb = new StringBuilder(prefix);
         while (sb.length() < length - 1) sb.append(rng.nextInt(0, 10));
@@ -106,13 +136,14 @@ public final class FinancialGen {
     static String iban(ThreadLocalRandom rng, String locale) {
         String l = locale.toUpperCase(java.util.Locale.ROOT);
         return switch (l) {
-            case "TR" -> ibanGeneric(rng, "TR", 22); // pure random digits, no bank sub-structure
-            case "UK" -> ibanGeneric(rng, "GB", "alpha4digit14");
-            case "DE" -> ibanGeneric(rng, "DE", 18);
-            case "FR" -> ibanGeneric(rng, "FR", "digit10alnum11digit2");
+            // Canonical generator: registry BBAN layout + national check digits (Iban.java)
+            case "TR" -> Iban.random(rng, "TR");
+            case "UK" -> Iban.random(rng, "GB");
+            case "DE" -> Iban.random(rng, "DE");
+            case "FR" -> Iban.random(rng, "FR");
             case "US" -> "RT:" + BankingGen.routingNumber(rng) + " ACC:" + randomDigits(rng, 12);
             case "RU" -> "BIK:04" + randomDigits(rng, 7) + " ACC:40817" + randomDigits(rng, 15);
-            default   -> ibanGeneric(rng, "TR", 22);
+            default   -> Iban.random(rng, "TR");
         };
     }
 
@@ -160,15 +191,16 @@ public final class FinancialGen {
             mod = (mod * 10 + (numStr.charAt(i) - '0')) % 97;
         }
         int check = 98 - mod;
-        return String.format("%02d", check);
+        return String.format(java.util.Locale.ROOT, "%02d", check);
     }
 
     // ── Expiry ────────────────────────────────────────────────────────────────
 
     private static String expiry(ThreadLocalRandom rng) {
-        int month = rng.nextInt(1, 13);
-        int year  = (java.time.LocalDate.now().getYear() % 100) + rng.nextInt(0, 6);
-        return String.format("%02d/%02d", month, year);
+        // A live card: expiry strictly after the current month, at most 5 years out.
+        java.time.LocalDate now = java.time.LocalDate.now();
+        int m = now.getYear() * 12 + (now.getMonthValue() - 1) + rng.nextInt(1, 61);
+        return String.format(java.util.Locale.ROOT, "%02d/%02d", m % 12 + 1, (m / 12) % 100);
     }
 
     // ── Issuer ────────────────────────────────────────────────────────────────
@@ -189,13 +221,30 @@ public final class FinancialGen {
 
     private static String balance(ThreadLocalRandom rng, String locale, String qualifier) {
         double min = 10.0, max = 50000.0;
-        if (!qualifier.isEmpty() && qualifier.contains("|")) {
+        if (!qualifier.isEmpty()) {
             String[] parts = qualifier.split("\\|", 2);
-            try { min = Double.parseDouble(parts[0]); } catch (NumberFormatException ignored) {}
-            if (parts.length > 1) try { max = Double.parseDouble(parts[1]); } catch (NumberFormatException ignored) {}
+            if (parts.length != 2)
+                throw new InvalidParameterException("balance qualifier must be 'min|max', got '" + qualifier + "'");
+            try {
+                // one side may be empty: "40000|" or "|5"; the other then follows it
+                boolean noMin = parts[0].isBlank(), noMax = parts[1].isBlank();
+                if (noMin && noMax) throw new NumberFormatException();
+                if (!noMin) min = Double.parseDouble(parts[0].trim());
+                if (!noMax) max = Double.parseDouble(parts[1].trim());
+                if (!(Math.abs(min) <= 1e15 && Math.abs(max) <= 1e15)) throw new NumberFormatException();
+                if (noMax && min >= max) max = min + Math.max(Math.abs(min), 1000);
+                if (noMin && max <= min) min = max > 0 ? 0 : max - Math.max(Math.abs(max), 1000);
+            } catch (NumberFormatException e) {
+                throw new InvalidParameterException("balance qualifier must be numeric 'min|max', got '" + qualifier + "'");
+            }
+            if (min > max) throw new InvalidParameterException("balance: min " + min + " exceeds max " + max);
         }
-        if (min >= max) max = min + 1000.0;
-        return String.format(java.util.Locale.US, "%.2f", min + rng.nextDouble(max - min));
+        // whole cents inside [min, max]: rounding a random double could step outside it
+        java.math.BigDecimal cents = java.math.BigDecimal.valueOf(100);
+        long lo = java.math.BigDecimal.valueOf(min).multiply(cents).setScale(0, java.math.RoundingMode.CEILING).longValueExact();
+        long hi = java.math.BigDecimal.valueOf(max).multiply(cents).setScale(0, java.math.RoundingMode.FLOOR).longValueExact();
+        if (lo > hi) throw new InvalidParameterException("balance: no amount with 2 decimals between " + min + " and " + max);
+        return java.math.BigDecimal.valueOf(rng.nextLong(lo, hi + 1), 2).toPlainString();
     }
 
     // ── Credit score ──────────────────────────────────────────────────────────
@@ -235,8 +284,12 @@ public final class FinancialGen {
         String bicCc = switch (sepaLoc) { case "DE" -> "DE"; case "FR" -> "FR"; case "UK" -> "GB"; default -> "DE"; };
         String bic = randomAlpha(rng, 4) + bicCc + "2X";
         String amount = rng.nextInt(10, 1000) + "." + (rng.nextBoolean() ? "00" : "50");
-        String reference = "INV-" + java.time.LocalDate.now().getYear() + "-" + rng.nextInt(1000, 10000);
-        return String.format("BCD\n002\n1\nSCT\n%s\n%s\n%s\nEUR%s\n\n%s\n\n", bic, name, ibanStr, amount, reference);
+        // EPC069-12 §3.2: line 10 = structured creditor reference (ISO 11649 RF only),
+        // line 11 = unstructured text. Exactly one of the two is filled.
+        String structured = "", text = "";
+        if (rng.nextBoolean()) structured = BankingGen.creditorRef(rng);
+        else text = "INV-" + java.time.LocalDate.now().getYear() + "-" + rng.nextInt(1000, 10000);
+        return String.format(java.util.Locale.ROOT, "BCD\n002\n1\nSCT\n%s\n%s\n%s\nEUR%s\n\n%s\n%s\n", bic, name, ibanStr, amount, structured, text);
     }
 
     // ── EMV QR ────────────────────────────────────────────────────────────────
@@ -262,17 +315,30 @@ public final class FinancialGen {
                 crc &= 0xFFFF;
             }
         }
-        return String.format("%04X", crc);
+        return String.format(java.util.Locale.ROOT, "%04X", crc);
     }
 
     private static String tlv(String tag, String value) {
-        return tag + String.format("%02d", value.length()) + value;
+        return tag + String.format(java.util.Locale.ROOT, "%02d", value.length()) + value;
+    }
+
+    // EMVCo MPM v1.1: templates 26–51 must contain sub-ID 00 (Globally Unique Identifier);
+    // 52 MCC, 58 country, 59 name and 60 city are mandatory.
+    private static final String EMV_GUI = "com.example.mockjutsu";   // reverse domain (RFC 2606 example.com)
+
+    private static String emvMai(String account) {
+        return tlv("26", tlv("00", EMV_GUI) + tlv("01", account));
+    }
+
+    private static String emvCity(String loc) {
+        return tlv("60", truncate(EMV_CITY.getOrDefault(loc, "ISTANBUL"), 15));
     }
 
     private static String emvQrP2p(ThreadLocalRandom rng, String locale) {
         String[] ld = emvLocaleData(locale);
         String loc = ld[0], currency = ld[1], countryCode = ld[2];
-        String name = randomFullName(rng, "TR".equals(loc) ? "TR" : loc);
+        // EMVCo MPM: Merchant Name (59) is "ans" (ASCII) and at most 25 characters.
+        String name = truncate(TextUtil.toAscii(randomFullName(rng, loc)), 25);
         String ibanStr = iban(rng, loc);
         String amount = rng.nextInt(10, 5000) + "." + (rng.nextBoolean() ? "00" : "50");
 
@@ -282,9 +348,9 @@ public final class FinancialGen {
         String p54 = tlv("54", amount);
         String p58 = "5802" + countryCode;
         String p59 = tlv("59", name);
-        String merchInfo = tlv("01", ibanStr);
-        String p26 = tlv("26", merchInfo);
-        String payload = p00 + p01 + p26 + p53 + p54 + p58 + p59 + "6304";
+        String p26 = emvMai(ibanStr);
+        String p52 = "52044829";   // MCC 4829 — money transfer
+        String payload = p00 + p01 + p26 + p52 + p53 + p54 + p58 + p59 + emvCity(loc) + "6304";
         return payload + crc16Emvco(payload);
     }
 
@@ -303,7 +369,9 @@ public final class FinancialGen {
         String tag6208 = tlv("08", token);
         String tag62Val = tag6207 + tag6208;
         String p62 = tlv("62", tag62Val);
-        String payload = p00 + p01 + p53 + p58 + p59 + p62 + "6304";
+        String p26 = emvMai(tid);
+        String p52 = "52046011";   // MCC 6011 — automated cash disbursement
+        String payload = p00 + p01 + p26 + p52 + p53 + p58 + p59 + emvCity(loc) + p62 + "6304";
         return payload + crc16Emvco(payload);
     }
 
@@ -321,13 +389,12 @@ public final class FinancialGen {
         String p58 = "5802" + countryCode;
         String lastName = pick(rng, namePool(loc, "last"));
         String suffix = "TR".equals(loc) ? "A.S." : "DE".equals(loc) ? "GmbH" : "US".equals(loc) ? "LLC" : "LTD";
-        String merchName = lastName.toUpperCase(java.util.Locale.ROOT) + " " + suffix;
+        String merchName = truncate(TextUtil.toAscii(lastName.toUpperCase(java.util.Locale.ROOT) + " " + suffix), 25);
         String p59 = tlv("59", merchName);
-        String city = EMV_CITY.getOrDefault(loc, "CAPITAL");
+        String city = truncate(EMV_CITY.getOrDefault(loc, "CAPITAL"), 15);   // EMVCo MPM: Merchant City ≤ 15
         String p60 = tlv("60", city);
         String merchId = String.valueOf(rng.nextLong(1000000000L, 10000000000L));
-        String tag2601 = tlv("01", merchId);
-        String p26 = tlv("26", tag2601);
+        String p26 = emvMai(merchId);
         String payload = p00 + p01 + p26 + p52 + p53 + p54 + p58 + p59 + p60 + "6304";
         return payload + crc16Emvco(payload);
     }
@@ -341,9 +408,10 @@ public final class FinancialGen {
     }
 
     private static String eci(ThreadLocalRandom rng, String network) {
-        return switch (network.toLowerCase()) {
-            case "mc","mastercard" -> pick(rng, new String[]{"00","01","02"});
-            default -> pick(rng, new String[]{"05","06","07"}); // visa/amex/jcb/default
+        // EMV 3-DS: Mastercard family uses 00/01/02; the other schemes use 05/06/07.
+        return switch (normaliseNetwork(network)) {
+            case "mastercard", "maestro" -> pick(rng, new String[]{"00","01","02"});
+            default -> pick(rng, new String[]{"05","06","07"});
         };
     }
 
@@ -353,6 +421,10 @@ public final class FinancialGen {
         StringBuilder sb = new StringBuilder(len);
         for (int i = 0; i < len; i++) sb.append(rng.nextInt(0, 10));
         return sb.toString();
+    }
+
+    private static String truncate(String s, int max) {
+        return (s.length() <= max ? s : s.substring(0, max)).strip();
     }
 
     private static <T> T pick(ThreadLocalRandom rng, T[] arr) {

@@ -1,5 +1,7 @@
 package io.github.altansayan.mockjutsu.generators;
 
+
+import io.github.altansayan.mockjutsu.UnknownDataTypeException;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class SocialGen {
@@ -43,27 +45,21 @@ public final class SocialGen {
             case "hashtag"        -> hashtag(rng);
             case "bio"            -> bio(rng);
             case "follower_count" -> String.valueOf(followerCount(rng));
-            default -> "ERROR: Unknown social type '" + type + "'";
+            default -> throw new UnknownDataTypeException("Unknown social type '" + type + "'");
         };
     }
 
     private static String username(ThreadLocalRandom rng) {
-        String result;
-        int strategy = rng.nextInt(3);
-        if (strategy == 0) {
-            // adj + noun
-            result = pick(rng, ADJECTIVES) + pick(rng, NOUNS);
-        } else if (strategy == 1) {
-            // noun + 1000-9999
-            result = pick(rng, NOUNS) + (1000 + rng.nextInt(9000));
-        } else {
-            // adj + noun + 10-99
-            result = pick(rng, ADJECTIVES) + pick(rng, NOUNS) + (10 + rng.nextInt(90));
+        // Letters are clipped so that the digits always fit: usernames are used as unique keys.
+        if (rng.nextBoolean()) {
+            return clip(pick(rng, NOUNS), 8) + String.format(java.util.Locale.ROOT, "%07d", rng.nextInt(10_000_000));
         }
-        // clamp to 4-15 chars
-        if (result.length() < 4) result = result + "user";
-        if (result.length() > 15) result = result.substring(0, 15);
-        return result;
+        return clip(pick(rng, ADJECTIVES) + pick(rng, NOUNS), 10)
+            + String.format(java.util.Locale.ROOT, "%05d", rng.nextInt(100_000));
+    }
+
+    private static String clip(String s, int max) {
+        return s.length() <= max ? s : s.substring(0, max);
     }
 
     private static String hashtag(ThreadLocalRandom rng) {
