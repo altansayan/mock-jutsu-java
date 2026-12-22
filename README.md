@@ -29,7 +29,7 @@ Java implementation of [Mock Jutsu](https://github.com/altansayan/mock-jutsu-api
 <dependency>
   <groupId>io.github.altansayan</groupId>
   <artifactId>mockjutsu</artifactId>
-  <version>1.0.0</version>
+  <version>1.1.0</version>
 </dependency>
 ```
 
@@ -45,7 +45,7 @@ Make sure your `pom.xml` targets Java 17+:
 ### Gradle
 
 ```groovy
-implementation 'io.github.altansayan:mockjutsu:1.0.0'
+implementation 'io.github.altansayan:mockjutsu:1.1.0'
 ```
 
 Make sure your `build.gradle` targets Java 17+:
@@ -66,15 +66,15 @@ Add these to the top of your Java file. Only include the qualifier enums you act
 ```java
 // ── Core (required) ───────────────────────────────────────────────────────
 import static io.github.altansayan.mockjutsu.MockJutsu.*;            // generate(), bulk(), builders + all 390 DataType constants
-import static io.github.altansayan.mockjutsu.enums.MockJutsuLocale.*; // TR, US, DE, GB, FR, RU, CA, AU, JP, KR, CN, BR, IN ...
+import static io.github.altansayan.mockjutsu.enums.MockJutsuLocale.*; // TR, US, DE, GB, FR, RU
 
 // ── Qualifier enums (add as needed) ──────────────────────────────────────
-import static io.github.altansayan.mockjutsu.enums.Network.*;        // VISA, MC, AMEX, TROY, DISCOVER, UNIONPAY, JCB, MAESTRO
+import static io.github.altansayan.mockjutsu.enums.Network.*;        // VISA, MC, AMEX, TROY, MIR, JCB, DISCOVER, UNIONPAY, MAESTRO, DINERS, RUPAY
 import static io.github.altansayan.mockjutsu.enums.Gender.*;         // MALE, FEMALE
-import static io.github.altansayan.mockjutsu.enums.HashAlgorithm.*;  // MD5, SHA1, SHA256, SHA512, BLAKE2B
-import static io.github.altansayan.mockjutsu.enums.ColorFormat.*;    // HEX, RGB, HSL, NAMED
-import static io.github.altansayan.mockjutsu.enums.Carrier.*;        // TURKCELL, VODAFONE, TURK_TELEKOM, ATT, VERIZON, T_MOBILE, O2, DEUTSCHE_TELEKOM
-import static io.github.altansayan.mockjutsu.enums.CryptoCurrency.*; // BTC, ETH, SOL, BNB, ADA, XRP, DOT, AVAX, MATIC, LINK
+import static io.github.altansayan.mockjutsu.enums.HashAlgorithm.*;  // MD5, SHA1, SHA224 … SHA512, SHA3_224 … SHA3_512, CRC32, ADLER32, CRC16
+import static io.github.altansayan.mockjutsu.enums.ColorFormat.*;    // HEX, RGB, HSL, NAME
+import static io.github.altansayan.mockjutsu.enums.Carrier.*;        // USPS, UPS, FEDEX, DHL (parcel tracking)
+import static io.github.altansayan.mockjutsu.enums.CryptoCurrency.*; // BTC, ETH
 import static io.github.altansayan.mockjutsu.enums.AccountType.*;    // CHECKING, SAVINGS, CURRENT, BUSINESS_CHECKING, MONEY_MARKET, CD, INVESTMENT
 ```
 
@@ -215,8 +215,8 @@ MockJutsu.generateMasked(DataType.SSN,           US); // → "***-**-6789"      
 | Locale | Language | HOW-TO |
 |:------:|:--------:|:------:|
 | **TR** | Türkçe | [View docs](https://altansayan.github.io/mock-jutsu-api/HOW-TO/TR/HOW-TO-MockJutsu-TR.html) |
-| **US** | English (US) | [View docs](https://altansayan.github.io/mock-jutsu-api/HOW-TO/US/HOW-TO-MockJutsu-US.html) |
-| **GB** | English (UK) | [View docs](https://altansayan.github.io/mock-jutsu-api/HOW-TO/GB/HOW-TO-MockJutsu-GB.html) |
+| **US** | English (US) | [View docs](https://altansayan.github.io/mock-jutsu-api/HOW-TO/EN/HOW-TO-MockJutsu-EN.html) |
+| **GB** | English (UK) | [View docs](https://altansayan.github.io/mock-jutsu-api/HOW-TO/UK/HOW-TO-MockJutsu-UK.html) |
 | **DE** | Deutsch | [View docs](https://altansayan.github.io/mock-jutsu-api/HOW-TO/DE/HOW-TO-MockJutsu-DE.html) |
 | **FR** | Français | [View docs](https://altansayan.github.io/mock-jutsu-api/HOW-TO/FR/HOW-TO-MockJutsu-FR.html) |
 | **RU** | Русский | [View docs](https://altansayan.github.io/mock-jutsu-api/HOW-TO/RU/HOW-TO-MockJutsu-RU.html) |
@@ -258,7 +258,7 @@ See [GitHub Releases](https://github.com/altansayan/mock-jutsu-java/releases) fo
 
 | Version | Highlights |
 |---------|-----------|
-| 1.1.0 (unreleased) | Spec-audit fixes (card IIN ranges incl. Mastercard 2-series, JCB, Diners, RuPay; NPI; FIGI; ISBN-13; USPS Pub 199 check digit; EMV QR ASCII). **Invalid input now throws** `UnknownDataTypeException` / `InvalidParameterException` instead of returning `"ERROR: ..."` or silently falling back (e.g. unknown network → Visa). Second audit (2026-12-11, rule-by-rule against each standard): canonical IBAN with national check digits (FR RIB keys were wrong), SEPA QR RF line, NACHA control totals, camt.053 official-XSD layout, PIN block Format 3 fill A–F, German RVNR (12 chars, correct weights), embossable cardholder names, ISIN/NSIN national schemes, ISO 8583 DE90 reversal, EMV MPM mandatory fields, century encoding in national IDs, real IMEI RBIs, assigned ISBN ranges, VIN WMI = make, **`apdu`, `ir_*`, `ndef_*`, `nfc_tag`, `rfid_tag`, `vehicle` now return JSON** (were Python-repr strings), `taxid` is locale-aware, MRZ `lines` is a JSON array with transliterated names. Outside-in audit (2026-12-22): **masking fails closed** (unknown type throws, unrecognised value is masked generically) and covers IBANs inside `camt053`/`mt940`/`pain001`/`sepa_*`/`transaction` plus 15 types that stayed readable (`jwt`, `api_key`, `nationalid`, …), also on a Turkish JVM; output no longer depends on the JVM locale (Arabic/Persian digits); UPS and FedEx check digits; one-sided `age()`/`balance()`/`dateRange()` builders keep the given side; `pain001`/`sepa_mandate` follow the locale; `patronymic` is never empty; **enum `of()` and typed overloads throw** on unknown values or foreign types instead of using a default; `Carrier.DHL`; faster wallets. CI checks the JAR's output, masking and every parameter against the spec-rule catalogue of mock-jutsu-api. |
+| 1.1.0 | Spec-audit fixes (card IIN ranges incl. Mastercard 2-series, JCB, Diners, RuPay; NPI; FIGI; ISBN-13; USPS Pub 199 check digit; EMV QR ASCII). **Invalid input now throws** `UnknownDataTypeException` / `InvalidParameterException` instead of returning `"ERROR: ..."` or silently falling back (e.g. unknown network → Visa). Second audit (2026-12-11, rule-by-rule against each standard): canonical IBAN with national check digits (FR RIB keys were wrong), SEPA QR RF line, NACHA control totals, camt.053 official-XSD layout, PIN block Format 3 fill A–F, German RVNR (12 chars, correct weights), embossable cardholder names, ISIN/NSIN national schemes, ISO 8583 DE90 reversal, EMV MPM mandatory fields, century encoding in national IDs, real IMEI RBIs, assigned ISBN ranges, VIN WMI = make, **`apdu`, `ir_*`, `ndef_*`, `nfc_tag`, `rfid_tag`, `vehicle` now return JSON** (were Python-repr strings), `taxid` is locale-aware, MRZ `lines` is a JSON array with transliterated names. Outside-in audit (2026-12-22): **masking fails closed** (unknown type throws, unrecognised value is masked generically) and covers IBANs inside `camt053`/`mt940`/`pain001`/`sepa_*`/`transaction` plus 15 types that stayed readable (`jwt`, `api_key`, `nationalid`, …), also on a Turkish JVM; output no longer depends on the JVM locale (Arabic/Persian digits); UPS and FedEx check digits; one-sided `age()`/`balance()`/`dateRange()` builders keep the given side; `pain001`/`sepa_mandate` follow the locale; `patronymic` is never empty; **enum `of()` and typed overloads throw** on unknown values or foreign types instead of using a default; `Carrier.DHL`; faster wallets. E-mail and host names use reserved `example.*` domains only; `ubl_invoice` passes the GİB UBL-TR schematron (invoice number, type, withholding, exemption); `reverse_regex` supports backreferences and lookarounds and throws instead of returning a non-match; `x509_cert` pairs algorithm, key size and CA and uses fictional CAs; wallets, policy and claim numbers are masked; `username`, `email`, `policy_number` rarely repeat; `public_ip` never from 100.64.0.0/10; the 34 locale constants without data are deprecated. CI checks the JAR's output, masking and every parameter against the spec-rule catalogue of mock-jutsu-api. |
 | 1.0.0 | Initial release - 390+ types, fluent builders, masker, regulation-compliant output |
 
 ---

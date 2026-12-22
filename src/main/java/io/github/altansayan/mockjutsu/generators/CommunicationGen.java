@@ -51,12 +51,13 @@ public final class CommunicationGen {
     }
 
     private static final java.util.Map<String, String[]> EMAIL_DOMAINS = java.util.Map.of(
-        "TR", new String[]{"testposta.com.tr","mock-mail.net.tr","ornek-eposta.tr","deneme-posta.org"},
-        "US", new String[]{"testmail.us","mockmail.net","samplemail.org","devtest-mail.io"},
-        "UK", new String[]{"testmail.co.uk","mockpost.org.uk","samplemail.uk","devmail.co.uk"},
-        "DE", new String[]{"testmail.de","mustermail.de","beispiel-post.de","probemail.org"},
-        "FR", new String[]{"testmail.fr","courrielfaux.fr","exemple-mail.fr","fakepost.org"},
-        "RU", new String[]{"testmail.ru","testovaya-pochta.ru","primer-mail.ru","fakepost.org"}
+        // Only names reserved by RFC 2606 §3: test mail can never reach a real mailbox.
+        "TR", new String[]{"posta.example.com","eposta.example.net","ornek.example.org"},
+        "US", new String[]{"mail.example.com","inbox.example.net","sample.example.org"},
+        "UK", new String[]{"post.example.com","mailbox.example.net","sample.example.org"},
+        "DE", new String[]{"post.example.com","muster.example.net","beispiel.example.org"},
+        "FR", new String[]{"courriel.example.com","exemple.example.net","boite.example.org"},
+        "RU", new String[]{"pochta.example.com","primer.example.net","yaschik.example.org"}
     );
     private static final String[] EMAIL_PREFIXES = {"user","test","mock","dev","demo","sandbox","ninja"};
 
@@ -225,7 +226,7 @@ public final class CommunicationGen {
     static String email(ThreadLocalRandom rng, String locale) {
         String[] domains = EMAIL_DOMAINS.getOrDefault(locale, EMAIL_DOMAINS.get("TR"));
         String prefix = pick(rng, EMAIL_PREFIXES);
-        int num = rng.nextInt(9900) + 100;
+        int num = rng.nextInt(9_999_900) + 100;
         return prefix + num + "@" + pick(rng, domains);
     }
 

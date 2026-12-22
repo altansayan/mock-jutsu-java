@@ -19,6 +19,8 @@ public final class ReverseRegexGen {
     private ReverseRegexGen() {}
 
     private static final int MAX_UNBOUNDED = 8;
+    private static final int MAX_ATTEMPTS = 500;    // tries for patterns with lookarounds before giving up
+    private static final int MAX_OUTPUT = 10_000;   // characters; protects against patterns like \\d{100000000}
 
     private static final char[] PRINTABLE = chars(33, 126);          // visible ASCII, no space
     private static final char[] PRINTABLE_SPACE = chars(32, 126);    // includes space
@@ -54,60 +56,96 @@ public final class ReverseRegexGen {
             ? PRESETS[rng.nextInt(PRESETS.length)]
             : qualifier;
         try {
-            Node ast = new Parser(pattern).parseAlternation();
-            return ast.generate(rng);
-        } catch (Exception e) {
+            // Python-style named groups are accepted too: (?P<name>...) and (?P=name).
+            String source = pattern.replace("(?P<", "(?<").replaceAll("\\(\\?P=([A-Za-z][A-Za-z0-9]*)\\)", "\\\\k<$1>");
+            java.util.regex.Pattern compiled = java.util.regex.Pattern.compile(source);
+            Node ast = new Parser(source).parseAlternation();
+            for (int i = 0; i < MAX_ATTEMPTS; i++) {
+                String text = ast.generate(new Run(rng));
+                if (compiled.matcher(text).matches()) return text;
+            }
+            throw new IllegalArgumentException("no full match found");
+        } catch (Exception | StackOverflowError e) {
             throw new InvalidParameterException("Invalid pattern '" + pattern + "'");
         }
     }
 
     // ── AST ───────────────────────────────────────────────────────────────────
 
+    /** State of one generation run: what each group produced, and how much output is still allowed. */
+    private static final class Run {
+        final ThreadLocalRandom rng;
+        final java.util.Map<Integer, String> groups = new java.util.HashMap<>();
+
+        Run(ThreadLocalRandom rng) { this.rng = rng; }
+    }
+
+    private static StringBuilder append(StringBuilder sb, String text) {
+        if (sb.length() + text.length() > MAX_OUTPUT) throw new TooLong();
+        return sb.append(text);
+    }
+
+    private static final class TooLong extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+        TooLong() { super("pattern produces more than " + MAX_OUTPUT + " characters", null, false, false); }
+    }
+
     private interface Node {
-        String generate(ThreadLocalRandom rng);
+        String generate(Run run);
     }
 
     private record Literal(char c) implements Node {
-        public String generate(ThreadLocalRandom rng) { return String.valueOf(c); }
+        public String generate(Run run) { return String.valueOf(c); }
     }
 
     private record AnyChar() implements Node {
-        public String generate(ThreadLocalRandom rng) { return String.valueOf(pick(rng, PRINTABLE)); }
+        public String generate(Run run) { return String.valueOf(pick(run.rng, PRINTABLE)); }
     }
 
+    /** Zero-width: anchors, \\b and lookarounds are enforced by the final full match. */
     private record Anchor() implements Node {
-        public String generate(ThreadLocalRandom rng) { return ""; }
+        public String generate(Run run) { return ""; }
+    }
+
+    private record Group(int id, Node child) implements Node {
+        public String generate(Run run) {
+            String text = child.generate(run);
+            run.groups.put(id, text);
+            return text;
+        }
+    }
+
+    private record BackReference(int id) implements Node {
+        public String generate(Run run) { return run.groups.getOrDefault(id, ""); }
     }
 
     private record Sequence(List<Node> items) implements Node {
-        public String generate(ThreadLocalRandom rng) {
+        public String generate(Run run) {
             StringBuilder sb = new StringBuilder();
-            for (Node n : items) sb.append(n.generate(rng));
+            for (Node n : items) append(sb, n.generate(run));
             return sb.toString();
         }
     }
 
     private record Alternation(List<Node> branches) implements Node {
-        public String generate(ThreadLocalRandom rng) {
-            return branches.get(rng.nextInt(branches.size())).generate(rng);
+        public String generate(Run run) {
+            return branches.get(run.rng.nextInt(branches.size())).generate(run);
         }
     }
 
     private record Repeat(int lo, int hi, Node child) implements Node {
-        public String generate(ThreadLocalRandom rng) {
+        public String generate(Run run) {
+            if (lo > MAX_OUTPUT) throw new TooLong();
             int effHi = (hi < 0) ? lo + MAX_UNBOUNDED : Math.min(hi, lo + MAX_UNBOUNDED);
-            int count = (lo >= effHi) ? lo : rng.nextInt(lo, effHi + 1);
+            int count = (lo >= effHi) ? lo : run.rng.nextInt(lo, effHi + 1);
             StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < count; i++) sb.append(child.generate(rng));
+            for (int i = 0; i < count; i++) append(sb, child.generate(run));
             return sb.toString();
         }
     }
 
-    private record CharClass(boolean negate, char[] pool) implements Node {
-        public String generate(ThreadLocalRandom rng) {
-            char[] effective = negate ? exclude(PRINTABLE, pool) : pool;
-            return effective.length == 0 ? "?" : String.valueOf(pick(rng, effective));
-        }
+    private record CharClass(char[] pool) implements Node {
+        public String generate(Run run) { return String.valueOf(pick(run.rng, pool)); }
     }
 
     // ── Parser (recursive descent) ────────────────────────────────────────────
@@ -115,6 +153,8 @@ public final class ReverseRegexGen {
     private static final class Parser {
         private final String s;
         private int pos;
+        private int groupCount;
+        private final java.util.Map<String, Integer> names = new java.util.HashMap<>();
 
         Parser(String pattern) { this.s = pattern; this.pos = 0; }
 
@@ -156,8 +196,8 @@ public final class ReverseRegexGen {
             } else {
                 return atom;
             }
-            // consume non-greedy marker if present (semantics ignored — count still random)
-            if (has() && peek() == '?') next();
+            // lazy (?) and possessive (+) markers do not change which strings match on their own
+            if (has() && (peek() == '?' || peek() == '+')) next();
             return new Repeat(lo, hi, atom);
         }
 
@@ -189,34 +229,75 @@ public final class ReverseRegexGen {
             char c = next();
             if (c == '^' || c == '$') return new Anchor();
             if (c == '.') return new AnyChar();
-            if (c == '(') {
-                if (has() && peek() == '?') {
-                    next(); // consume '?'
-                    if (has() && (peek() == ':')) next(); // non-capturing ':'
-                    // named groups / lookaround not supported — best-effort: skip modifier char
-                }
-                Node inner = parseAlternation();
-                if (has() && peek() == ')') next();
-                return inner;
-            }
+            if (c == '(') return parseGroup();
             if (c == '[') return parseCharClass();
             if (c == '\\') return parseEscape();
             return new Literal(c);
+        }
+
+        private boolean skip(String token) {
+            if (!s.startsWith(token, pos)) return false;
+            pos += token.length();
+            return true;
+        }
+
+        private Node parseGroup() {
+            Integer id = null;
+            boolean zeroWidth = false;
+            if (skip("?=") || skip("?!") || skip("?<=") || skip("?<!")) {
+                zeroWidth = true;
+            } else if (skip("?<")) {
+                int end = s.indexOf('>', pos);
+                id = ++groupCount;
+                names.put(s.substring(pos, end), id);
+                pos = end + 1;
+            } else if (skip("?>")) {
+                id = null;
+            } else if (skip("?")) {           // (?:...), (?i:...) or inline flags (?i)
+                while (peek() != ':' && peek() != ')') next();
+                if (next() == ')') return new Anchor();
+            } else {
+                id = ++groupCount;
+            }
+            Node inner = parseAlternation();
+            next();   // ')' — Pattern.compile already checked the syntax
+            return zeroWidth ? new Anchor() : id == null ? inner : new Group(id, inner);
+        }
+
+        private char hex(int digits) {
+            char c = (char) Integer.parseInt(s.substring(pos, pos + digits), 16);
+            pos += digits;
+            return c;
         }
 
         private Node parseEscape() {
             if (!has()) return new Literal('\\');
             char e = next();
             return switch (e) {
-                case 'd' -> new CharClass(false, DIGITS);
-                case 'D' -> new CharClass(false, NON_DIGIT);
-                case 'w' -> new CharClass(false, WORD);
-                case 'W' -> new CharClass(false, NON_WORD);
-                case 's' -> new CharClass(false, SPACE);
-                case 'S' -> new CharClass(false, NON_SPACE);
+                case 'd' -> new CharClass(DIGITS);
+                case 'D' -> new CharClass(NON_DIGIT);
+                case 'w' -> new CharClass(WORD);
+                case 'W' -> new CharClass(NON_WORD);
+                case 's' -> new CharClass(SPACE);
+                case 'S' -> new CharClass(NON_SPACE);
                 case 'n' -> new Literal('\n');
                 case 't' -> new Literal('\t');
                 case 'r' -> new Literal('\r');
+                case 'f' -> new Literal('\f');
+                case 'x' -> new Literal(hex(2));
+                case 'u' -> new Literal(hex(4));
+                case 'b', 'B', 'A', 'Z', 'z' -> new Anchor();
+                case 'k' -> {
+                    int end = s.indexOf('>', pos);
+                    int id = names.get(s.substring(pos + 1, end));
+                    pos = end + 1;
+                    yield new BackReference(id);
+                }
+                case '1', '2', '3', '4', '5', '6', '7', '8', '9' -> {
+                    int id = e - '0';
+                    while (has() && Character.isDigit(peek()) && id * 10 + (peek() - '0') <= groupCount) id = id * 10 + (next() - '0');
+                    yield new BackReference(id);
+                }
                 default -> new Literal(e);
             };
         }
@@ -244,7 +325,7 @@ public final class ReverseRegexGen {
                 if (has() && peek() == '-' && pos + 1 < s.length() && s.charAt(pos + 1) != ']') {
                     next(); // consume '-'
                     char end = next();
-                    for (char r = c; r <= end && (33 <= r && r <= 126); r++) pool.add(r);
+                    for (int r = c; r <= Math.min(end, c + 2000); r++) if (r >= 32 && r != 127) pool.add((char) r);
                 } else {
                     pool.add(c);
                 }
@@ -252,7 +333,9 @@ public final class ReverseRegexGen {
             if (has() && peek() == ']') next();
             char[] arr = new char[pool.size()];
             for (int i = 0; i < arr.length; i++) arr[i] = pool.get(i);
-            return new CharClass(negate, arr);
+            char[] effective = negate ? exclude(PRINTABLE, arr) : arr;
+            if (effective.length == 0) throw new IllegalArgumentException("character class has no printable character");
+            return new CharClass(effective);
         }
     }
 

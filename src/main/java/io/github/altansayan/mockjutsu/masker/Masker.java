@@ -48,6 +48,8 @@ public final class Masker {
     private static final Pattern HL7_FIELD     = Pattern.compile("(?<=\\|)[^|]{4,}");
     private static final Pattern ISO8583_PAN   = Pattern.compile("(?<=DE002:)\\d+");
     private static final Pattern VEHICLE_VIN   = Pattern.compile("['\"]vin['\"]\\s*:\\s*['\"]([^'\"]{5,})['\"]");
+    private static final Pattern WALLET_SECRET = Pattern.compile("(\"(?:private_key|wif|keypair)\":\\s*\")[^\"]+");
+    private static final Pattern POLICY_CLAIM  = Pattern.compile("(POL|CLM)-\\d{8}-\\d*(\\d{5})");
     private static final Pattern OIDC_TOKEN    = Pattern.compile("\"token\":\\s*\"eyJ[^\"]+");
     private static final Pattern MT103_BIC     = Pattern.compile("(BIC[:\\s]+)([A-Z]{4}[A-Z]{2}[A-Z0-9]{2})([A-Z0-9]*)");
     private static final Pattern MT103_IBAN    = Pattern.compile("(IBAN[:\\s]+)([A-Z]{2}\\d{2})([A-Z0-9]+)");
@@ -379,6 +381,8 @@ public final class Masker {
         rule(replace(COORDINATE, "$1*****"), "latitude", "longitude", "coordinates");
         rule(v -> v.length() > 10 ? first(v, 6) + "****" + last(v, 4) : v, "order_id");
         rule(v -> v.length() > 2 ? first(v, 2) + stars(v.length() - 2) : v, "pnr_code");
+        rule(replace(WALLET_SECRET, "$1***"), "btc_wallet", "eth_wallet", "sol_wallet");
+        rule(replace(POLICY_CLAIM, "$1-****-$2"), "policy_number", "claim_number");
         rule(replace(OIDC_TOKEN, "\"token\":\"eyJ***"), "oidc_token_set");
         rule(v -> v.length() > 14 ? first(v, 10) + "***." + last(v, 4) : "eyJ***", "oidc_token");
         rule(v -> v.strip().split("\\s+")[0] + " *** *** ... ***", "mnemonic");

@@ -48,12 +48,12 @@ public final class ComplianceGen {
 
     private static String policyNumber(ThreadLocalRandom rng) {
         String date8 = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-        return "POL-" + date8 + "-" + rng.nextInt(10000, 100000);
+        return "POL-" + date8 + "-" + rng.nextInt(10000000, 100000000);
     }
 
     private static String claimNumber(ThreadLocalRandom rng) {
         String date8 = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-        return "CLM-" + date8 + "-" + rng.nextInt(10000, 100000);
+        return "CLM-" + date8 + "-" + rng.nextInt(10000000, 100000000);
     }
 
     private static String sarNumber(ThreadLocalRandom rng) {

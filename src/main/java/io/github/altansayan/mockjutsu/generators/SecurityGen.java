@@ -44,24 +44,28 @@ public final class SecurityGen {
     };
 
     private static final String[] COMMON_NAMES = {
-        "api.example.com", "secure.corp.net", "auth.internal.io",
-        "app.enterprise.org", "gateway.prod.local", "portal.company.com",
-        "vpn.office.net", "sso.enterprise.io"
+        "api.example.com", "secure.example.net", "auth.example.org",
+        "app.example.org", "gateway.example.net", "portal.example.com",
+        "vpn.example.net", "sso.example.com"
     };
-    private static final String[] CA_ISSUERS = {
-        "CN=DigiCert TLS RSA SHA256 2020 CA1, O=DigiCert Inc, C=US",
-        "CN=Let's Encrypt Authority X3, O=Let's Encrypt, C=US",
-        "CN=Sectigo RSA Domain Validation Secure Server CA, O=Sectigo Limited, C=GB",
-        "CN=GlobalSign RSA OV SSL CA 2018, O=GlobalSign nv-sa, C=BE",
-        "CN=Amazon RSA 2048 M02, O=Amazon, C=US",
-        "CN=Microsoft Azure TLS Issuing CA 01, O=Microsoft Corporation, C=US"
+    /** Signature algorithm, key size and CA always belong together. CA names are fictional. */
+    private record CertProfile(String algorithm, int[] keySizes, String[] issuers) {}
+    private static final CertProfile[] CERT_PROFILES = {
+        new CertProfile("sha256WithRSAEncryption", new int[]{2048, 3072, 4096}, new String[]{
+            "CN=Mock Trust TLS RSA CA 1, O=Mock Trust Services, C=US",
+            "CN=Novex TLS RSA SHA256 CA 2, O=Novex Certification, C=GB",
+            "CN=Sandbox Domain Validation RSA CA, O=Sandbox PKI, C=DE"}),
+        new CertProfile("ecdsa-with-SHA256", new int[]{256}, new String[]{
+            "CN=Mock Trust TLS ECC P-256 CA 1, O=Mock Trust Services, C=US",
+            "CN=Novex TLS ECC CA 3, O=Novex Certification, C=GB"}),
+        new CertProfile("ecdsa-with-SHA384", new int[]{384}, new String[]{
+            "CN=Mock Trust TLS ECC P-384 CA 1, O=Mock Trust Services, C=US",
+            "CN=Sandbox ECC Root-signed CA, O=Sandbox PKI, C=DE"})
     };
     private static final String[] ORGANIZATIONS = {
         "Acme Corp", "TechCorp Inc", "SecureBank Ltd", "GlobalFinance AG",
         "Enterprise Solutions LLC", "DataSystems GmbH", "InfoSec Corp"
     };
-    private static final String[] ALGORITHMS = {"sha256WithRSAEncryption", "ecdsa-with-SHA256"};
-    private static final int[] KEY_SIZES = {2048, 4096};
     private static final String[] COUNTRIES = {"US", "GB", "DE", "TR", "NL", "FR", "JP", "SG"};
     private static final int[] COMMON_PORTS = {22, 80, 443, 8080, 8443, 3306, 5432, 6379, 3389, 5900};
 
@@ -161,7 +165,8 @@ public final class SecurityGen {
         String org = ORGANIZATIONS[rng.nextInt(ORGANIZATIONS.length)];
         String country = COUNTRIES[rng.nextInt(COUNTRIES.length)];
         String subject = "CN=" + cn + ", O=" + org + ", OU=IT Security, C=" + country;
-        String issuer = CA_ISSUERS[rng.nextInt(CA_ISSUERS.length)];
+        CertProfile profile = CERT_PROFILES[rng.nextInt(CERT_PROFILES.length)];
+        String issuer = profile.issuers()[rng.nextInt(profile.issuers().length)];
 
         byte[] serialBytes = new byte[16];
         SEC.nextBytes(serialBytes);
@@ -188,8 +193,8 @@ public final class SecurityGen {
 
         java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'");
 
-        return "{\"version\":3,\"serial\":\"" + serial + "\",\"algorithm\":\"" + ALGORITHMS[rng.nextInt(ALGORITHMS.length)] +
-            "\",\"key_size\":" + KEY_SIZES[rng.nextInt(KEY_SIZES.length)] + ",\"subject\":\"" + subject + "\"," +
+        return "{\"version\":3,\"serial\":\"" + serial + "\",\"algorithm\":\"" + profile.algorithm() +
+            "\",\"key_size\":" + profile.keySizes()[rng.nextInt(profile.keySizes().length)] + ",\"subject\":\"" + subject + "\"," +
             "\"issuer\":\"" + issuer + "\"," +
             "\"not_before\":\"" + notBefore.format(fmt) + "\",\"not_after\":\"" + notAfter.format(fmt) + "\"," +
             "\"san\":[\"" + cn + "\",\"www." + cn + "\"]," +
