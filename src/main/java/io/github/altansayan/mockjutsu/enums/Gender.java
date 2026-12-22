@@ -40,17 +40,19 @@ public enum Gender {
      * Parses a gender string to the corresponding enum constant, case-insensitive.
      * Accepts {@code "M"}, {@code "male"}, {@code "erkek"} for male;
      * {@code "F"}, {@code "female"}, {@code "kadın"} for female.
-     * Falls back to {@link #RANDOM} for {@code null}, blank, or unrecognised values.
+     * {@code null} or blank gives {@link #RANDOM}; an unknown value throws InvalidParameterException.
      *
      * @param gender a gender string
      * @return the matching enum constant, or {@link #RANDOM} as the default
      */
     public static Gender of(String gender) {
         if (gender == null || gender.isBlank()) return RANDOM;
-        return switch (gender.trim().toLowerCase()) {
+        return switch (gender.trim().toLowerCase(java.util.Locale.ROOT)) {
             case "m", "male", "erkek"          -> MALE;
             case "f", "female", "kadin", "kadın" -> FEMALE;
-            default                              -> RANDOM;
+            case "random"                      -> RANDOM;
+            default -> throw new io.github.altansayan.mockjutsu.InvalidParameterException(
+                "Unknown gender '" + gender + "'. Supported: male, female, random");
         };
     }
 }

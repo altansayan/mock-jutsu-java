@@ -260,6 +260,11 @@ public final class Registry {
         "eg_tn"
     );
 
+    private static final Set<String> KNOWN_TYPES = java.util.Arrays.stream(io.github.altansayan.mockjutsu.enums.DataType.values())
+        .map(io.github.altansayan.mockjutsu.enums.DataType::key).collect(java.util.stream.Collectors.toUnmodifiableSet());
+
+    public static boolean isKnownType(String type) { return KNOWN_TYPES.contains(type); }
+
     // ── Dispatch ─────────────────────────────────────────────────────────────
 
     public static String generate(String type, String locale) {

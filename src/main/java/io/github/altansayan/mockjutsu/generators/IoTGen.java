@@ -172,7 +172,7 @@ public final class IoTGen {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < raw.length; i++) {
             if (i > 0) sb.append(':');
-            sb.append(String.format("%02X", raw[i] & 0xFF));
+            sb.append(String.format(java.util.Locale.ROOT, "%02X", raw[i] & 0xFF));
         }
         return sb.toString();
     }
@@ -257,7 +257,7 @@ public final class IoTGen {
 
     private static String ndefUriRepr(String rawHex, String decoded, int prefixCode) {
         return "{\"raw_hex\": " + pyStr(rawHex) + ", \"decoded\": " + pyStr(decoded) +
-            ", \"tnf\": 1, \"type\": \"U\", \"prefix_code\": " + pyStr(String.format("0x%02X", prefixCode)) + "}";
+            ", \"tnf\": 1, \"type\": \"U\", \"prefix_code\": " + pyStr(String.format(java.util.Locale.ROOT, "0x%02X", prefixCode)) + "}";
     }
 
     // ── NDEF Text ─────────────────────────────────────────────────────────────
@@ -305,16 +305,16 @@ public final class IoTGen {
             String[] aid = pick(rng, EMVCO_AIDS);
             String aidHex = aid[0], aidName = aid[1];
             int lc = aidHex.length() / 2;
-            StringBuilder hexStr = new StringBuilder("00 A4 04 00 ").append(String.format("%02X", lc));
+            StringBuilder hexStr = new StringBuilder("00 A4 04 00 ").append(String.format(java.util.Locale.ROOT, "%02X", lc));
             for (int i = 0; i < aidHex.length(); i += 2) hexStr.append(' ').append(aidHex, i, i + 2);
             hexStr.append(" 00");
-            return "{\"cla\": \"00\", \"ins\": \"A4\", \"p1\": \"04\", \"p2\": \"00\", \"lc\": " + pyStr(String.format("%02X", lc)) +
+            return "{\"cla\": \"00\", \"ins\": \"A4\", \"p1\": \"04\", \"p2\": \"00\", \"lc\": " + pyStr(String.format(java.util.Locale.ROOT, "%02X", lc)) +
                 ", \"data\": " + pyStr(aidHex) + ", \"le\": \"00\", \"hex\": " + pyStr(hexStr.toString()) +
                 ", \"description\": " + pyStr("SELECT AID — " + aidName) + "}";
         }
         String[] g = pick(rng, APDU_GENERAL);
         String cla = g[0], ins = g[1], p1 = g[2], p2 = g[3], desc = g[4];
-        String le = String.format("%02X", rng.nextInt(256));
+        String le = String.format(java.util.Locale.ROOT, "%02X", rng.nextInt(256));
         String hex = cla + " " + ins + " " + p1 + " " + p2 + " " + le;
         return "{\"cla\": " + pyStr(cla) + ", \"ins\": " + pyStr(ins) + ", \"p1\": " + pyStr(p1) + ", \"p2\": " + pyStr(p2) +
             ", \"le\": " + pyStr(le) + ", \"data\": null, \"hex\": " + pyStr(hex) + ", \"description\": " + pyStr(desc) + "}";
@@ -356,7 +356,7 @@ public final class IoTGen {
         int command = rng.nextInt(256);
         int invAddr = (~address) & 0xFF;
         int invCmd  = (~command) & 0xFF;
-        String hex = String.format("%02X%02X%02X%02X", address, invAddr, command, invCmd);
+        String hex = String.format(java.util.Locale.ROOT, "%02X%02X%02X%02X", address, invAddr, command, invCmd);
         return String.format(java.util.Locale.ROOT,
             "{\"address\": \"0x%02X\", \"command\": \"0x%02X\", \"inv_address\": \"0x%02X\", \"inv_command\": \"0x%02X\", " +
             "\"hex\": \"%s\", \"checksum_valid\": true, \"carrier_hz\": %d, \"protocol\": \"NEC\"}",
@@ -425,7 +425,7 @@ public final class IoTGen {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < words.size(); i++) {
             if (i > 0) sb.append(' ');
-            sb.append(String.format("%04X", words.get(i)));
+            sb.append(String.format(java.util.Locale.ROOT, "%04X", words.get(i)));
         }
         return sb.toString();
     }
@@ -472,11 +472,10 @@ public final class IoTGen {
                 "{\"percent\":%.2f}", rng.nextDouble(0.0, 100.0));
             case "pressure" -> readings = String.format(java.util.Locale.US,
                 "{\"hpa\":%.2f}", rng.nextDouble(900.0, 1100.0));
-            case "motion" -> readings = String.format(
-                "{\"detected\":%s,\"count\":%d}", rng.nextBoolean() ? "true" : "false", rng.nextInt(0, 51));
+            case "motion" -> readings = String.format(java.util.Locale.ROOT, "{\"detected\":%s,\"count\":%d}", rng.nextBoolean() ? "true" : "false", rng.nextInt(0, 51));
             case "light" -> readings = String.format(java.util.Locale.US,
                 "{\"lux\":%.1f}", rng.nextDouble(0.0, 100000.0));
-            case "co2" -> readings = String.format("{\"ppm\":%d}", rng.nextInt(400, 5001));
+            case "co2" -> readings = String.format(java.util.Locale.ROOT, "{\"ppm\":%d}", rng.nextInt(400, 5001));
             default -> readings = String.format(java.util.Locale.US, "{\"volts\":%.3f}", rng.nextDouble(0.0, 5.0));
         }
         int offsetSec = rng.nextInt(7 * 24 * 3600);
@@ -506,13 +505,13 @@ public final class IoTGen {
         byte[] mic = randomBytes(rng, 4);
 
         StringBuilder sb = new StringBuilder();
-        sb.append(String.format("%02x", mhdr));
-        for (byte b : devAddr) sb.append(String.format(" %02x", b & 0xFF));
-        sb.append(String.format(" %02x", fctrl));
-        for (byte b : fcnt) sb.append(String.format(" %02x", b & 0xFF));
-        sb.append(String.format(" %02x", fport));
-        for (byte b : payload) sb.append(String.format(" %02x", b & 0xFF));
-        for (byte b : mic) sb.append(String.format(" %02x", b & 0xFF));
+        sb.append(String.format(java.util.Locale.ROOT, "%02x", mhdr));
+        for (byte b : devAddr) sb.append(String.format(java.util.Locale.ROOT, " %02x", b & 0xFF));
+        sb.append(String.format(java.util.Locale.ROOT, " %02x", fctrl));
+        for (byte b : fcnt) sb.append(String.format(java.util.Locale.ROOT, " %02x", b & 0xFF));
+        sb.append(String.format(java.util.Locale.ROOT, " %02x", fport));
+        for (byte b : payload) sb.append(String.format(java.util.Locale.ROOT, " %02x", b & 0xFF));
+        for (byte b : mic) sb.append(String.format(java.util.Locale.ROOT, " %02x", b & 0xFF));
         return sb.toString();
     }
 
@@ -534,7 +533,7 @@ public final class IoTGen {
 
     private static String bytesToHexUpper(byte[] b) {
         StringBuilder sb = new StringBuilder();
-        for (byte x : b) sb.append(String.format("%02X", x & 0xFF));
+        for (byte x : b) sb.append(String.format(java.util.Locale.ROOT, "%02X", x & 0xFF));
         return sb.toString();
     }
 

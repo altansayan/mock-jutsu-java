@@ -53,16 +53,16 @@ public enum CryptoCurrency {
 
     /**
      * Parses a currency ticker string to the corresponding enum constant, case-insensitive.
-     * Falls back to {@link #BTC} for {@code null} or unrecognised values.
+     * {@code null} or blank gives {@link #BTC}; an unknown value throws InvalidParameterException.
      *
      * @param currency a currency ticker (e.g. {@code "btc"}, {@code "ETH"})
      * @return the matching constant, or {@link #BTC} as the default
      */
-    public static CryptoCurrency of(String currency) {
-        if (currency == null || currency.isBlank()) return BTC;
-        for (CryptoCurrency c : values()) {
-            if (c.key.equalsIgnoreCase(currency.trim())) return c;
+    public static CryptoCurrency of(String value) {
+        if (value == null || value.isBlank()) return BTC;
+        for (CryptoCurrency v : values()) {
+            if (v.key.equalsIgnoreCase(value.trim()) || v.name().equalsIgnoreCase(value.trim())) return v;
         }
-        return BTC;
+        throw new io.github.altansayan.mockjutsu.InvalidParameterException("Unknown crypto currency '" + value + "'. Supported: " + java.util.Arrays.toString(values()));
     }
 }

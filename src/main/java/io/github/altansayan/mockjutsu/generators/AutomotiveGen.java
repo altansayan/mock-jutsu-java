@@ -60,7 +60,7 @@ public final class AutomotiveGen {
 
     private static String hexJoin(int[] data) {
         StringBuilder sb = new StringBuilder();
-        for (int b : data) sb.append(String.format("%02X", b));
+        for (int b : data) sb.append(String.format(java.util.Locale.ROOT, "%02X", b));
         return sb.toString();
     }
 
@@ -84,7 +84,7 @@ public final class AutomotiveGen {
         for (int i = 0; i < dlc; i++) data[i] = rng.nextInt(256);
         int crc15 = canCrc15(canId, dlc, data, extended);
         String dataHex = hexJoin(data);
-        String idStr = extended ? String.format("%08X", canId) : String.format("%03X", canId);
+        String idStr = extended ? String.format(java.util.Locale.ROOT, "%08X", canId) : String.format(java.util.Locale.ROOT, "%03X", canId);
 
         return String.format(java.util.Locale.US,
             "{\"frame_type\":\"%s\",\"can_id\":\"0x%s\",\"can_id_int\":%d,\"dlc\":%d," +

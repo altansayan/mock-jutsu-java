@@ -35,7 +35,10 @@ public enum Carrier {
     /**
      * FedEx — 12-digit or 15-digit tracking number.
      */
-    FEDEX("fedex");
+    FEDEX("fedex"),
+
+    /** DHL — JD + 9 digits. */
+    DHL("dhl");
 
     private final String key;
 
@@ -50,16 +53,16 @@ public enum Carrier {
 
     /**
      * Parses a carrier name string to the corresponding enum constant, case-insensitive.
-     * Falls back to {@link #USPS} for {@code null} or unrecognised values.
+     * {@code null} or blank gives {@link #USPS}; an unknown value throws InvalidParameterException.
      *
      * @param carrier a carrier name (e.g. {@code "usps"}, {@code "UPS"}, {@code "fedex"})
      * @return the matching constant, or {@link #USPS} as the default
      */
-    public static Carrier of(String carrier) {
-        if (carrier == null || carrier.isBlank()) return USPS;
-        for (Carrier c : values()) {
-            if (c.key.equalsIgnoreCase(carrier.trim())) return c;
+    public static Carrier of(String value) {
+        if (value == null || value.isBlank()) return USPS;
+        for (Carrier v : values()) {
+            if (v.key.equalsIgnoreCase(value.trim()) || v.name().equalsIgnoreCase(value.trim())) return v;
         }
-        return USPS;
+        throw new io.github.altansayan.mockjutsu.InvalidParameterException("Unknown carrier '" + value + "'. Supported: " + java.util.Arrays.toString(values()));
     }
 }

@@ -91,7 +91,7 @@ public final class FinancialGen {
             case "cvv4"         -> String.valueOf(rng.nextInt(1000, 10000));
             case "issuer"       -> issuer(rng, locale);
             case "expiry"       -> expiry(rng);
-            case "expirymonth"  -> String.format("%02d", rng.nextInt(1, 13));
+            case "expirymonth"  -> String.format(java.util.Locale.ROOT, "%02d", rng.nextInt(1, 13));
             case "expiryyear"   -> String.valueOf(rng.nextInt(0, 6) + (java.time.LocalDate.now().getYear() % 100));
             case "pin"          -> String.valueOf(rng.nextInt(1000, 10000));
             case "balance"      -> balance(rng, locale, qualifier);
@@ -117,7 +117,7 @@ public final class FinancialGen {
         String key = normaliseNetwork(network);
         int idx = java.util.Arrays.asList(NETWORK_KEYS).indexOf(key);
         int[] range = NETWORK_RANGES[idx][rng.nextInt(NETWORK_RANGES[idx].length)];
-        String prefix = String.format("%0" + range[2] + "d", rng.nextInt(range[0], range[1] + 1));
+        String prefix = String.format(java.util.Locale.ROOT, "%0" + range[2] + "d", rng.nextInt(range[0], range[1] + 1));
         int length = NETWORK_LENGTHS[idx];
         StringBuilder sb = new StringBuilder(prefix);
         while (sb.length() < length - 1) sb.append(rng.nextInt(0, 10));
@@ -191,7 +191,7 @@ public final class FinancialGen {
             mod = (mod * 10 + (numStr.charAt(i) - '0')) % 97;
         }
         int check = 98 - mod;
-        return String.format("%02d", check);
+        return String.format(java.util.Locale.ROOT, "%02d", check);
     }
 
     // ── Expiry ────────────────────────────────────────────────────────────────
@@ -200,7 +200,7 @@ public final class FinancialGen {
         // A live card: expiry strictly after the current month, at most 5 years out.
         java.time.LocalDate now = java.time.LocalDate.now();
         int m = now.getYear() * 12 + (now.getMonthValue() - 1) + rng.nextInt(1, 61);
-        return String.format("%02d/%02d", m % 12 + 1, (m / 12) % 100);
+        return String.format(java.util.Locale.ROOT, "%02d/%02d", m % 12 + 1, (m / 12) % 100);
     }
 
     // ── Issuer ────────────────────────────────────────────────────────────────
@@ -226,15 +226,25 @@ public final class FinancialGen {
             if (parts.length != 2)
                 throw new InvalidParameterException("balance qualifier must be 'min|max', got '" + qualifier + "'");
             try {
-                min = Double.parseDouble(parts[0].trim());
-                max = Double.parseDouble(parts[1].trim());
+                // one side may be empty: "40000|" or "|5"; the other then follows it
+                boolean noMin = parts[0].isBlank(), noMax = parts[1].isBlank();
+                if (noMin && noMax) throw new NumberFormatException();
+                if (!noMin) min = Double.parseDouble(parts[0].trim());
+                if (!noMax) max = Double.parseDouble(parts[1].trim());
+                if (!(Math.abs(min) <= 1e15 && Math.abs(max) <= 1e15)) throw new NumberFormatException();
+                if (noMax && min >= max) max = min + Math.max(Math.abs(min), 1000);
+                if (noMin && max <= min) min = max > 0 ? 0 : max - Math.max(Math.abs(max), 1000);
             } catch (NumberFormatException e) {
                 throw new InvalidParameterException("balance qualifier must be numeric 'min|max', got '" + qualifier + "'");
             }
             if (min > max) throw new InvalidParameterException("balance: min " + min + " exceeds max " + max);
-            if (min == max) return String.format(java.util.Locale.US, "%.2f", min);
         }
-        return String.format(java.util.Locale.US, "%.2f", min + rng.nextDouble(max - min));
+        // whole cents inside [min, max]: rounding a random double could step outside it
+        java.math.BigDecimal cents = java.math.BigDecimal.valueOf(100);
+        long lo = java.math.BigDecimal.valueOf(min).multiply(cents).setScale(0, java.math.RoundingMode.CEILING).longValueExact();
+        long hi = java.math.BigDecimal.valueOf(max).multiply(cents).setScale(0, java.math.RoundingMode.FLOOR).longValueExact();
+        if (lo > hi) throw new InvalidParameterException("balance: no amount with 2 decimals between " + min + " and " + max);
+        return java.math.BigDecimal.valueOf(rng.nextLong(lo, hi + 1), 2).toPlainString();
     }
 
     // ── Credit score ──────────────────────────────────────────────────────────
@@ -279,7 +289,7 @@ public final class FinancialGen {
         String structured = "", text = "";
         if (rng.nextBoolean()) structured = BankingGen.creditorRef(rng);
         else text = "INV-" + java.time.LocalDate.now().getYear() + "-" + rng.nextInt(1000, 10000);
-        return String.format("BCD\n002\n1\nSCT\n%s\n%s\n%s\nEUR%s\n\n%s\n%s\n", bic, name, ibanStr, amount, structured, text);
+        return String.format(java.util.Locale.ROOT, "BCD\n002\n1\nSCT\n%s\n%s\n%s\nEUR%s\n\n%s\n%s\n", bic, name, ibanStr, amount, structured, text);
     }
 
     // ── EMV QR ────────────────────────────────────────────────────────────────
@@ -305,11 +315,11 @@ public final class FinancialGen {
                 crc &= 0xFFFF;
             }
         }
-        return String.format("%04X", crc);
+        return String.format(java.util.Locale.ROOT, "%04X", crc);
     }
 
     private static String tlv(String tag, String value) {
-        return tag + String.format("%02d", value.length()) + value;
+        return tag + String.format(java.util.Locale.ROOT, "%02d", value.length()) + value;
     }
 
     // EMVCo MPM v1.1: templates 26–51 must contain sub-ID 00 (Globally Unique Identifier);

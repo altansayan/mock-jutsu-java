@@ -41,7 +41,7 @@ public final class AviationGen {
         int airline = AIRLINE_CODES[rng.nextInt(AIRLINE_CODES.length)];
         long serial = rng.nextLong(1, 1_000_000_000L);
         int check = (int) (serial % 7);
-        return String.format("%03d%09d%d", airline, serial, check);
+        return String.format(java.util.Locale.ROOT, "%03d%09d%d", airline, serial, check);
     }
 
     private static String imoNumber(ThreadLocalRandom rng) {

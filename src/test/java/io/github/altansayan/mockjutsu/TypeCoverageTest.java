@@ -294,7 +294,7 @@ class TypeCoverageTest {
         assertEquals(Gender.FEMALE, Gender.of("female"));
         assertEquals(Gender.RANDOM, Gender.of(null));
         assertEquals(Gender.RANDOM, Gender.of(""));
-        assertEquals(Gender.RANDOM, Gender.of("unknown"));
+        assertThrows(InvalidParameterException.class, () -> Gender.of("unknown"));
     }
 
     // ── generate(DataType, MockJutsuLocale, Network) ──────────────────────────
@@ -629,7 +629,7 @@ class TypeCoverageTest {
         assertEquals(HashAlgorithm.SHA3_256, HashAlgorithm.of("sha3-256"));
         assertEquals(HashAlgorithm.CRC32,   HashAlgorithm.of("crc32"));
         assertEquals(HashAlgorithm.SHA256,  HashAlgorithm.of(null));
-        assertEquals(HashAlgorithm.SHA256,  HashAlgorithm.of("unknown"));
+        assertThrows(InvalidParameterException.class, () -> HashAlgorithm.of("unknown"));
     }
 
     @Test

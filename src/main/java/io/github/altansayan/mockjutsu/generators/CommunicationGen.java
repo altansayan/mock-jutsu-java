@@ -63,7 +63,7 @@ public final class CommunicationGen {
     private static final String[] TR_PLATE_REGIONS;
     static {
         TR_PLATE_REGIONS = new String[81];
-        for (int i = 1; i <= 81; i++) TR_PLATE_REGIONS[i - 1] = String.format("%02d", i);
+        for (int i = 1; i <= 81; i++) TR_PLATE_REGIONS[i - 1] = String.format(java.util.Locale.ROOT, "%02d", i);
     }
     private static final String[] RU_PLATE_REGIONS = {"77","78","99","197","199"};
     private static final String[] DE_PLATE_REGIONS = {"B","M","H","HH","S","K"};
@@ -163,8 +163,8 @@ public final class CommunicationGen {
                 // La Poste: department 01–95 (96 does not exist) or overseas 971–976
                 int[] overseas = {971, 972, 973, 974, 976};
                 int k = rng.nextInt(95 + overseas.length);
-                yield k < 95 ? String.format("%02d%03d", k + 1, rng.nextInt(1000))
-                             : String.format("%d%02d", overseas[k - 95], rng.nextInt(100));
+                yield k < 95 ? String.format(java.util.Locale.ROOT, "%02d%03d", k + 1, rng.nextInt(1000))
+                             : String.format(java.util.Locale.ROOT, "%d%02d", overseas[k - 95], rng.nextInt(100));
             }
             case "RU" -> String.valueOf(rng.nextInt(101000, 695000));   // 101000 Moscow … 694xxx Sakhalin
             default   -> String.valueOf(rng.nextInt(90000) + 10000);

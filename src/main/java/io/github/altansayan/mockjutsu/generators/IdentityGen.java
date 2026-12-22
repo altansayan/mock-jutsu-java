@@ -49,7 +49,7 @@ public final class IdentityGen {
     public static String generate(String type, String locale, String qualifier) {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         return switch (type) {
-            case "tckn"         -> qualifier.isEmpty() ? tckn(rng) : qualifier + tckn(rng);
+            case "tckn"         -> tcknPrefix(qualifier) + tckn(rng);
             case "tckn_masked"  -> tcknMasked(rng);
             case "ykn"          -> ykn(rng);
             case "vkn"          -> vkn(rng);
@@ -88,7 +88,7 @@ public final class IdentityGen {
             case "firstname"    -> firstname(rng, locale, qualifier);
             case "lastname"     -> lastname(rng, locale, qualifier);
             case "fullname"     -> fullnameQ(rng, locale, qualifier);
-            case "patronymic"   -> patronymic(rng, locale, qualifier);
+            case "patronymic"   -> patronymic(rng, qualifier);
             case "passport"     -> passport(rng, locale);
             case "license"      -> license(rng, locale);
             case "age"          -> ageRange(rng, qualifier);
@@ -122,12 +122,19 @@ public final class IdentityGen {
 
     // ── TCKN masked — KVKK: first 2 + last 2 visible, middle 7 masked ─────────
 
+    /** Text in front of the number, e.g. a customer code. Card networks and the like are typos. */
+    private static String tcknPrefix(String prefix) {
+        if (!prefix.matches("[0-9]*"))
+            throw new InvalidParameterException("tckn prefix must be digits, got '" + prefix + "'");
+        return prefix;
+    }
+
     private static String tcknMasked(ThreadLocalRandom rng) {
         int d1 = rng.nextInt(1, 10);
         int d2 = rng.nextInt(0, 10);
         int d10 = rng.nextInt(0, 10);
         int d11 = rng.nextInt(0, 10);
-        return String.format("%d%d*******%d%d", d1, d2, d10, d11);
+        return String.format(java.util.Locale.ROOT, "%d%d*******%d%d", d1, d2, d10, d11);
     }
 
     // ── YKN — Foreign Resident ID (11 digits, starts with 99, Luhn check) ────
@@ -176,12 +183,12 @@ public final class IdentityGen {
         do { area = rng.nextInt(1, 900); } while (area == 666);
         int group  = rng.nextInt(1, 100);
         int serial = rng.nextInt(1, 10000);
-        return String.format("%03d-%02d-%04d", area, group, serial);
+        return String.format(java.util.Locale.ROOT, "%03d-%02d-%04d", area, group, serial);
     }
 
     private static String ssnMasked(ThreadLocalRandom rng) {
         int serial = rng.nextInt(0, 10000);
-        return String.format("***-**-%04d", serial);
+        return String.format(java.util.Locale.ROOT, "***-**-%04d", serial);
     }
 
     // ── NIN — UK National Insurance Number ───────────────────────────────────
@@ -195,7 +202,7 @@ public final class IdentityGen {
             pair = "" + p1 + p2;
         } while (isForbiddenNinPair(pair));
 
-        String digits = String.format("%d%d %d%d %d%d",
+        String digits = String.format(java.util.Locale.ROOT, "%d%d %d%d %d%d",
             rng.nextInt(0, 10), rng.nextInt(0, 10), rng.nextInt(0, 10),
             rng.nextInt(0, 10), rng.nextInt(0, 10), rng.nextInt(0, 10));
         char suffix = "ABCD".charAt(rng.nextInt(4));
@@ -256,7 +263,7 @@ public final class IdentityGen {
             for (int i = 0; i < 9; i++) total += d[i] * (9 - i);
             check = (total == 100 || total == 101) ? 0 : (total % 101 % 100);
         }
-        return String.format("%03d-%03d-%03d %02d",
+        return String.format(java.util.Locale.ROOT, "%03d-%03d-%03d %02d",
             d[0]*100 + d[1]*10 + d[2],
             d[3]*100 + d[4]*10 + d[5],
             d[6]*100 + d[7]*10 + d[8],
@@ -271,14 +278,14 @@ public final class IdentityGen {
         int unit = rng.nextInt(1, 10);           // unit 1-9
         int sub  = rng.nextInt(1, 100);          // sub 01-99
         int sube = rng.nextInt(1, 100);          // sube 01-99
-        return String.format("%02d-%07d-%d.%02d-%02d", il, seq, unit, sub, sube);
+        return String.format(java.util.Locale.ROOT, "%02d-%07d-%d.%02d-%02d", il, seq, unit, sub, sube);
     }
 
     // ── Turkish MERSIS — company registration: VKN(10) + "0" + 5digits ──────
 
     private static String mersis(ThreadLocalRandom rng) {
         String vknStr = vkn(rng);
-        String suffix = String.format("%05d", rng.nextInt(0, 100_000));
+        String suffix = String.format(java.util.Locale.ROOT, "%05d", rng.nextInt(0, 100_000));
         return vknStr + "0" + suffix;  // 10 + 1 + 5 = 16 chars
     }
 
@@ -294,7 +301,7 @@ public final class IdentityGen {
 
     static String ein(ThreadLocalRandom rng) {
         int prefix = VALID_EIN_PREFIXES[rng.nextInt(VALID_EIN_PREFIXES.length)];
-        return String.format("%02d-%07d", prefix, rng.nextInt(1000000, 10000000));
+        return String.format(java.util.Locale.ROOT, "%02d-%07d", prefix, rng.nextInt(1000000, 10000000));
     }
 
     // ── UK UTR — Unique Taxpayer Reference (10 digits) ───────────────────────
@@ -402,8 +409,8 @@ public final class IdentityGen {
         int year = rng.nextInt(40, 100);
         char letter = (char) ('A' + rng.nextInt(26));
         int serial = rng.nextInt(0, 100);
-        String head = String.format("%02d%02d%02d%02d%c%02d", area, day, month, year, letter, serial);
-        return String.format("%02d %02d%02d%02d %c %02d%d", area, day, month, year, letter, serial, rvnrCheckDigit(head));
+        String head = String.format(java.util.Locale.ROOT, "%02d%02d%02d%02d%c%02d", area, day, month, year, letter, serial);
+        return String.format(java.util.Locale.ROOT, "%02d %02d%02d%02d %c %02d%d", area, day, month, year, letter, serial, rvnrCheckDigit(head));
     }
 
     /**
@@ -415,7 +422,7 @@ public final class IdentityGen {
         StringBuilder digits = new StringBuilder();
         for (char c : head11.toCharArray()) {
             if (Character.isDigit(c)) digits.append(c);
-            else digits.append(String.format("%02d", Character.toUpperCase(c) - 'A' + 1));
+            else digits.append(String.format(java.util.Locale.ROOT, "%02d", Character.toUpperCase(c) - 'A' + 1));
         }
         int[] w = {2, 1, 2, 5, 7, 1, 2, 1, 2, 1, 2, 1};
         int total = 0;
@@ -451,7 +458,7 @@ public final class IdentityGen {
     private static String tva(ThreadLocalRandom rng) {
         String siren = siren(rng);
         int key = (12 + 3 * (Integer.parseInt(siren) % 97)) % 97;
-        return String.format("FR%02d%s", key, siren);
+        return String.format(java.util.Locale.ROOT, "FR%02d%s", key, siren);
     }
 
     // ── Russian OGRN (13 digits) ──────────────────────────────────────────────
@@ -460,7 +467,7 @@ public final class IdentityGen {
         int year = rng.nextInt(2, 25);
         int region = rng.nextInt(1, 80);
         int seq = rng.nextInt(1, 10000000);
-        String base = String.format("1%02d%02d%07d", year, region, seq);
+        String base = String.format(java.util.Locale.ROOT, "1%02d%02d%07d", year, region, seq);
         long val = Long.parseLong(base);
         int check = (int) ((val % 11) % 10);
         return base + check;
@@ -473,7 +480,7 @@ public final class IdentityGen {
         int ifns = rng.nextInt(1, 100);
         int reason = rng.nextInt(1, 51);
         int seq = rng.nextInt(1, 1000);
-        return String.format("%02d%02d%02d%03d", region, ifns, reason, seq);
+        return String.format(java.util.Locale.ROOT, "%02d%02d%02d%03d", region, ifns, reason, seq);
     }
 
     // ── Employer ID & Insurance ID ────────────────────────────────────────────
@@ -542,9 +549,9 @@ public final class IdentityGen {
         int dep     = rng.nextInt(1, 96);
         int commune = rng.nextInt(1, 1000);
         int order   = rng.nextInt(1, 1000);
-        String base = String.format("%d%02d%02d%02d%03d%03d", gender, yy, month, dep, commune, order);
+        String base = String.format(java.util.Locale.ROOT, "%d%02d%02d%02d%03d%03d", gender, yy, month, dep, commune, order);
         int key = 97 - (int) (Long.parseLong(base) % 97);
-        return String.format("%s%02d", base, key);
+        return String.format(java.util.Locale.ROOT, "%s%02d", base, key);
     }
 
     // ── Names ────────────────────────────────────────────────────────────────
@@ -610,8 +617,10 @@ public final class IdentityGen {
             if (parts.length != 2)
                 throw new InvalidParameterException("age qualifier must be 'min-max', got '" + qualifier + "'");
             try {
-                min = Integer.parseInt(parts[0].trim());
-                max = Integer.parseInt(parts[1].trim());
+                // one side may be empty: "70-" or "-20"; the other then follows it
+                if (!parts[0].isBlank()) { min = Integer.parseInt(parts[0].trim()); max = min > 80 ? 120 : 80; }
+                if (!parts[1].isBlank()) { max = Integer.parseInt(parts[1].trim()); if (parts[0].isBlank() && max < min) min = 0; }
+                if (parts[0].isBlank() && parts[1].isBlank()) throw new NumberFormatException();
             } catch (NumberFormatException e) {
                 throw new InvalidParameterException("age qualifier must be whole numbers 'min-max', got '" + qualifier + "'");
             }
@@ -621,8 +630,8 @@ public final class IdentityGen {
         return String.valueOf(rng.nextInt(min, max + 1));
     }
 
-    static String patronymic(ThreadLocalRandom rng, String locale, String gender) {
-        if (!"RU".equals(locale)) return "";
+    /** Russian for every locale: like tckn or snils, the type decides the country. */
+    static String patronymic(ThreadLocalRandom rng, String gender) {
         boolean female = isFemale(rng, gender);
         return pick(rng, namePool("RU", female ? "pat_f" : "pat_m"));
     }
@@ -652,12 +661,12 @@ public final class IdentityGen {
                 yield letter + sb.toString();
             }
             case "FR" -> {
-                String d1 = String.format("%02d", rng.nextInt(1, 100));
+                String d1 = String.format(java.util.Locale.ROOT, "%02d", rng.nextInt(1, 100));
                 String letters = randomAlpha(rng, 2);
-                String digits = String.format("%05d", rng.nextInt(1, 100000));
+                String digits = String.format(java.util.Locale.ROOT, "%05d", rng.nextInt(1, 100000));
                 yield d1 + letters + digits;
             }
-            case "RU" -> String.format("%02d%07d", rng.nextInt(10, 100), rng.nextInt(1000000, 10000000));
+            case "RU" -> String.format(java.util.Locale.ROOT, "%02d%07d", rng.nextInt(10, 100), rng.nextInt(1000000, 10000000));
             default   -> TR_PASSPORT_LETTERS.charAt(rng.nextInt(TR_PASSPORT_LETTERS.length())) + randDigitsIndep(rng, 8);
         };
     }
@@ -684,7 +693,7 @@ public final class IdentityGen {
                 int day = rng.nextInt(1, 29);
                 String initials = "" + ALPHA26.charAt(rng.nextInt(26)) + (ALPHA26 + "9").charAt(rng.nextInt(27));
                 String check = "" + ALPHA26.charAt(rng.nextInt(26)) + ALPHA26.charAt(rng.nextInt(26));
-                yield String.format("%s%d%02d%02d%d%s9%s", surname, (year / 10) % 10, month, day, year % 10, initials, check);
+                yield String.format(java.util.Locale.ROOT, "%s%d%02d%02d%d%s9%s", surname, (year / 10) % 10, month, day, year % 10, initials, check);
             }
             case "DE" -> {
                 String state = DE_LICENSE_STATES[rng.nextInt(DE_LICENSE_STATES.length)];
@@ -708,7 +717,7 @@ public final class IdentityGen {
         int year  = LocalDate.now().getYear() - rng.nextInt(18, 81);
         int month = rng.nextInt(1, 13);
         int day   = rng.nextInt(1, 29);
-        return String.format("%04d-%02d-%02d", year, month, day);
+        return String.format(java.util.Locale.ROOT, "%04d-%02d-%02d", year, month, day);
     }
 
     // ── NationalID — routes by locale ────────────────────────────────────────
@@ -738,7 +747,7 @@ public final class IdentityGen {
             case "US" -> ssn(rng);
             case "UK" -> nin(rng);
             // Internal passport series = OKATO region (2) + last two digits of the form's print year (1997→)
-            case "RU" -> String.format("%02d%02d %d", RU_OKATO[rng.nextInt(RU_OKATO.length)],
+            case "RU" -> String.format(java.util.Locale.ROOT, "%02d%02d %d", RU_OKATO[rng.nextInt(RU_OKATO.length)],
                     RU_FORM_YEARS[rng.nextInt(RU_FORM_YEARS.length)], rng.nextInt(100000, 1000000));
             case "DE" -> IntlIdsGen.generate("de_idnr", locale);
             case "FR" -> inseeNumber(rng);
@@ -754,7 +763,7 @@ public final class IdentityGen {
             case "DE" -> ustId(rng);
             case "FR" -> tva(rng);
             case "UK" -> gbVat(rng);
-            case "US" -> String.format("US%02d-%07d", rng.nextInt(10, 100), rng.nextInt(1000000, 10000000));
+            case "US" -> String.format(java.util.Locale.ROOT, "US%02d-%07d", rng.nextInt(10, 100), rng.nextInt(1000000, 10000000));
             case "RU" -> "RU" + inn(rng);
             default   -> "TR" + vkn(rng);
         };

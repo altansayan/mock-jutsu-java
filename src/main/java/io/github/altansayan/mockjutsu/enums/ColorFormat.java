@@ -47,16 +47,16 @@ public enum ColorFormat {
 
     /**
      * Parses a format name string to the corresponding enum constant, case-insensitive.
-     * Falls back to {@link #HEX} for {@code null} or unrecognised values.
+     * {@code null} or blank gives {@link #HEX}; an unknown value throws InvalidParameterException.
      *
      * @param format a format name (e.g. {@code "hex"}, {@code "RGB"}, {@code "name"})
      * @return the matching constant, or {@link #HEX} as the default
      */
-    public static ColorFormat of(String format) {
-        if (format == null || format.isBlank()) return HEX;
-        for (ColorFormat f : values()) {
-            if (f.key.equalsIgnoreCase(format.trim())) return f;
+    public static ColorFormat of(String value) {
+        if (value == null || value.isBlank()) return HEX;
+        for (ColorFormat v : values()) {
+            if (v.key.equalsIgnoreCase(value.trim()) || v.name().equalsIgnoreCase(value.trim())) return v;
         }
-        return HEX;
+        throw new io.github.altansayan.mockjutsu.InvalidParameterException("Unknown color format '" + value + "'. Supported: " + java.util.Arrays.toString(values()));
     }
 }

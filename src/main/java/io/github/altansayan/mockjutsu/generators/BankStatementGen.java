@@ -121,7 +121,7 @@ public final class BankStatementGen {
     private static String mt940Amount(double v) {
         long whole = (long) v;
         long cents = Math.round((v - whole) * 100);
-        return whole + "," + String.format("%02d", cents);
+        return whole + "," + String.format(java.util.Locale.ROOT, "%02d", cents);
     }
 
     private static String generateMt940(ThreadLocalRandom rng, String locale) {
@@ -139,7 +139,7 @@ public final class BankStatementGen {
         StringBuilder sb = new StringBuilder();
         sb.append(":20:").append(refNum).append('\n');
         sb.append(":25:").append(iban).append('/').append(currency).append('\n');
-        sb.append(":28C:").append(String.format("%05d", stmtNum)).append("/001\n");
+        sb.append(":28C:").append(String.format(java.util.Locale.ROOT, "%05d", stmtNum)).append("/001\n");
         sb.append(":60F:C").append(mt940Date(startDate)).append(currency).append(mt940Amount(opening)).append('\n');
         for (Txn t : res.txns) {
             String ind  = t.credit ? "C" : "D";

@@ -94,17 +94,18 @@ public enum Network {
     /**
      * Parses a network string to the corresponding enum constant, case-insensitive.
      * Accepts both the enum name ({@code "VISA"}) and the key ({@code "visa"}).
-     * Falls back to {@link #VISA} if the value is {@code null}, blank, or unrecognised.
+     * {@code null} or blank gives {@link #VISA}; an unknown value throws InvalidParameterException.
      *
      * @param network a network string such as {@code "visa"}, {@code "MC"}, {@code "amex"}
      * @return the matching enum constant, or {@link #VISA} as the default
      */
     public static Network of(String network) {
         if (network == null || network.isBlank()) return VISA;
-        String lower = network.trim().toLowerCase();
+        // same aliases as the "cardnum" qualifier: mastercard, american express, union pay, …
+        String key = io.github.altansayan.mockjutsu.generators.FinancialGen.normaliseNetwork(network);
         for (Network n : values()) {
-            if (n.key.equals(lower) || n.name().equalsIgnoreCase(lower)) return n;
+            if (io.github.altansayan.mockjutsu.generators.FinancialGen.normaliseNetwork(n.key).equals(key)) return n;
         }
-        return VISA;
+        throw new io.github.altansayan.mockjutsu.InvalidParameterException("Unknown card network '" + network + "'");
     }
 }

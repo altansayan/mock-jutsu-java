@@ -142,8 +142,8 @@ public final class MrzGen {
         } else {
             yy = String.valueOf(rng.nextInt(26, 36));
         }
-        String mm = String.format("%02d", rng.nextInt(1, 13));
-        String dd = String.format("%02d", rng.nextInt(1, 29));
+        String mm = String.format(java.util.Locale.ROOT, "%02d", rng.nextInt(1, 13));
+        String dd = String.format(java.util.Locale.ROOT, "%02d", rng.nextInt(1, 29));
         return yy + mm + dd;
     }
 

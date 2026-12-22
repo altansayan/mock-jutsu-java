@@ -153,7 +153,7 @@ public final class CryptoGen {
         byte[] b = new byte[bytes];
         SEC.nextBytes(b);
         StringBuilder sb = new StringBuilder(bytes * 2);
-        for (byte v : b) sb.append(String.format("%02x", v));
+        for (byte v : b) sb.append(String.format(java.util.Locale.ROOT, "%02x", v));
         return sb.toString();
     }
 

@@ -49,8 +49,8 @@ public final class HardwareGen {
         int mm = rng.nextInt(1, 13);
         String sc = pick(rng, SERVICE_CODES);
         // discretionary = 3 random digits
-        String disc = String.format("%03d", rng.nextInt(1000));
-        return String.format("%%B%s^%s^%02d%02d%s%s?", pan, name, yy, mm, sc, disc);
+        String disc = String.format(java.util.Locale.ROOT, "%03d", rng.nextInt(1000));
+        return String.format(java.util.Locale.ROOT, "%%B%s^%s^%02d%02d%s%s?", pan, name, yy, mm, sc, disc);
     }
 
     // ── Track 2 — ISO/IEC 7813 ───────────────────────────────────────────────
@@ -65,7 +65,7 @@ public final class HardwareGen {
         int discLen = 3 + rng.nextInt(3); // 3-5
         StringBuilder disc = new StringBuilder();
         for (int i = 0; i < discLen; i++) disc.append(rng.nextInt(10));
-        return String.format(";%s=%02d%02d%s%s?", pan, yy, mm, sc, disc);
+        return String.format(java.util.Locale.ROOT, ";%s=%02d%02d%s%s?", pan, yy, mm, sc, disc);
     }
 
     // ── EMV Chip data TLV — 6 tags matching hardware.py ──────────────────────
@@ -75,20 +75,20 @@ public final class HardwareGen {
         String ccy = CURRENCY_TLV.getOrDefault(locale, "0949");
 
         // 9F02: amount authorised 6 bytes BCD (12 digits, padded)
-        String tag9F02 = String.format("9F0206%012d", rng.nextLong(0, 100000000000L));
+        String tag9F02 = String.format(java.util.Locale.ROOT, "9F0206%012d", rng.nextLong(0, 100000000000L));
 
         // 9F03: other amount 6 bytes BCD
-        String tag9F03 = String.format("9F0306%012d", rng.nextLong(0, 100000000000L));
+        String tag9F03 = String.format(java.util.Locale.ROOT, "9F0306%012d", rng.nextLong(0, 100000000000L));
 
         // 9505: Terminal Verification Results 5 bytes
-        String tag9505 = String.format("9505%010X", rng.nextLong(0, 10000000000L));
+        String tag9505 = String.format(java.util.Locale.ROOT, "9505%010X", rng.nextLong(0, 10000000000L));
 
         // 5F2A: currency code 2 bytes
         String tag5F2A = "5F2A02" + ccy;
 
         // 9A: transaction date YYMMDD 3 bytes
         java.time.LocalDate today = java.time.LocalDate.now();
-        String tag9A = String.format("9A03%02d%02d%02d",
+        String tag9A = String.format(java.util.Locale.ROOT, "9A03%02d%02d%02d",
             today.getYear() % 100, today.getMonthValue(), today.getDayOfMonth());
 
         // 9C: transaction type 1 byte (fixed: 00 = purchase)
@@ -107,7 +107,7 @@ public final class HardwareGen {
         for (int i = 0; i < pinLen; i++) nibbles[2 + i] = rng.nextInt(0, 10);
         for (int i = 2 + pinLen; i < 16; i++) nibbles[i] = 0xF;
         StringBuilder sb = new StringBuilder(16);
-        for (int n : nibbles) sb.append(String.format("%X", n));
+        for (int n : nibbles) sb.append(String.format(java.util.Locale.ROOT, "%X", n));
         return sb.toString();
     }
 
@@ -122,7 +122,7 @@ public final class HardwareGen {
         // ISO 9564-1 Format 3: fill nibbles are random values 0xA–0xF (IBM "ISO Format 3").
         for (int i = 2 + pinLen; i < 16; i++) nibbles[i] = rng.nextInt(0xA, 0x10);
         StringBuilder sb = new StringBuilder(16);
-        for (int n : nibbles) sb.append(String.format("%X", n));
+        for (int n : nibbles) sb.append(String.format(java.util.Locale.ROOT, "%X", n));
         return sb.toString();
     }
 

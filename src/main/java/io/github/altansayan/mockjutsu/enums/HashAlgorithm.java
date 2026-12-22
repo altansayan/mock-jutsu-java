@@ -73,18 +73,17 @@ public enum HashAlgorithm {
 
     /**
      * Parses an algorithm name string to the corresponding enum constant, case-insensitive.
-     * Falls back to {@link #SHA256} for {@code null} or unrecognised values.
+     * {@code null} or blank gives {@link #SHA256}; an unknown value throws InvalidParameterException.
      *
      * @param algorithm an algorithm name (e.g. {@code "sha256"}, {@code "SHA-256"}, {@code "md5"})
      * @return the matching constant, or {@link #SHA256} as the default
      */
     public static HashAlgorithm of(String algorithm) {
         if (algorithm == null || algorithm.isBlank()) return SHA256;
-        String normalized = algorithm.trim().toLowerCase().replace("-", "");
+        String normalized = algorithm.trim().toLowerCase(java.util.Locale.ROOT).replaceAll("[-_]", "");
         for (HashAlgorithm h : values()) {
-            if (h.key.replace("-", "").equals(normalized) || h.name().toLowerCase().equals(normalized))
-                return h;
+            if (h.key.replace("-", "").equals(normalized)) return h;
         }
-        return SHA256;
+        throw new io.github.altansayan.mockjutsu.InvalidParameterException("Unknown hash algorithm '" + algorithm + "'. Supported: " + java.util.Arrays.toString(values()));
     }
 }

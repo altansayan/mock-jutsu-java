@@ -78,7 +78,7 @@ public final class TleGen {
         int launchYr = LAUNCH_YEARS[rng.nextInt(LAUNCH_YEARS.length)];
         int launchNum = rng.nextInt(1, 1000);
         char launchPiece = (char) ('A' + rng.nextInt(26));
-        String intlStr = String.format("%02d%03d%-3s", launchYr, launchNum, String.valueOf(launchPiece));
+        String intlStr = String.format(java.util.Locale.ROOT, "%02d%03d%-3s", launchYr, launchNum, String.valueOf(launchPiece));
 
         int epochYr = rng.nextInt(14, 27);
         double epochDay = round8(rng.nextDouble(1.0, 365.9999));
@@ -141,7 +141,7 @@ public final class TleGen {
         long mantissa = Math.round(v / Math.pow(10.0, exp - 5));
         mantissa = Math.max(10000, Math.min(99999, mantissa));
         char expSign = exp >= 0 ? '+' : '-';
-        return (neg ? "-" : " ") + String.format("%05d", mantissa) + expSign + Math.abs(exp);
+        return (neg ? "-" : " ") + String.format(java.util.Locale.ROOT, "%05d", mantissa) + expSign + Math.abs(exp);
     }
 
     static int tleChecksum(String line68) {

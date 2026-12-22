@@ -50,7 +50,7 @@ public final class BarcodeGen {
     static String ean13(ThreadLocalRandom rng, String locale) {
         int[] prefixes = GS1_PREFIXES.getOrDefault(locale.toUpperCase(java.util.Locale.ROOT), GS1_PREFIXES_DEFAULT);
         int prefix = prefixes[rng.nextInt(prefixes.length)];
-        String prefixStr = String.format("%03d", prefix);
+        String prefixStr = String.format(java.util.Locale.ROOT, "%03d", prefix);
         int[] d = new int[13];
         for (int i = 0; i < 3; i++) d[i] = prefixStr.charAt(i) - '0';
         for (int i = 3; i < 12; i++) d[i] = rng.nextInt(0, 10);
@@ -62,7 +62,7 @@ public final class BarcodeGen {
     static String ean8(ThreadLocalRandom rng, String locale) {
         int[] prefixes = EAN8_PREFIXES.getOrDefault(locale.toUpperCase(java.util.Locale.ROOT), GS1_PREFIXES_DEFAULT);
         int prefix = prefixes[rng.nextInt(prefixes.length)];
-        String prefixStr = String.format("%03d", prefix);
+        String prefixStr = String.format(java.util.Locale.ROOT, "%03d", prefix);
         int[] d = new int[8];
         for (int i = 0; i < 3; i++) d[i] = prefixStr.charAt(i) - '0';
         for (int i = 3; i < 7; i++) d[i] = rng.nextInt(0, 10);
@@ -112,7 +112,7 @@ public final class BarcodeGen {
         }
         String[] lh = ok.get(rng.nextInt(ok.size()));
         long reg = rng.nextLong(Long.parseLong(lh[0]), Long.parseLong(lh[1]) + 1);
-        StringBuilder sb = new StringBuilder(String.format("%0" + lh[0].length() + "d", reg));
+        StringBuilder sb = new StringBuilder(String.format(java.util.Locale.ROOT, "%0" + lh[0].length() + "d", reg));
         while (sb.length() < n) sb.append(rng.nextInt(10));
         return sb.toString();
     }
@@ -160,7 +160,7 @@ public final class BarcodeGen {
 
         // AI(17): expiry YYMMDD — future date within 730 days
         LocalDate expiry = LocalDate.now().plusDays(rng.nextInt(730));
-        String expiryStr = String.format("%02d%02d%02d",
+        String expiryStr = String.format(java.util.Locale.ROOT, "%02d%02d%02d",
             expiry.getYear() % 100, expiry.getMonthValue(), expiry.getDayOfMonth());
 
         // AI(10): 6-char alphanumeric lot

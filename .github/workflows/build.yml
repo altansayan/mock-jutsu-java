@@ -65,5 +65,13 @@ jobs:
         run: |
           python -c "from mockjutsu.core import ALL_TYPES; print('\n'.join(sorted(ALL_TYPES)))" > types.txt
           JAR=$(ls target/mockjutsu-*.jar | grep -v -e sources -e javadoc | head -1)
-          java -cp "$JAR" scripts/spec/SpecDump.java io.github.altansayan.mockjutsu.Registry types.txt samples.jsonl 30
+          REG=io.github.altansayan.mockjutsu.Registry
+          MASK=io.github.altansayan.mockjutsu.masker.Masker
+          java -cp "$JAR" scripts/spec/SpecDump.java $REG types.txt samples.jsonl 30 $MASK
           python mock-jutsu-api/tests/spec/port_check.py samples.jsonl
+      - name: Check that every parameter is honoured
+        run: |
+          JAR=$(ls target/mockjutsu-*.jar | grep -v -e sources -e javadoc | head -1)
+          python mock-jutsu-api/tests/spec/param_cases.py cases.tsv '|'
+          java -cp "$JAR" scripts/spec/SpecDump.java --params io.github.altansayan.mockjutsu.Registry cases.tsv params.jsonl 40
+          python mock-jutsu-api/tests/spec/port_check.py --params params.jsonl

@@ -60,7 +60,7 @@ public final class MetaGen {
             case "correlationid"     -> UUID.randomUUID().toString();
             case "sessionid"         -> UUID.randomUUID().toString();
             case "idempotencykey"    -> UUID.randomUUID().toString();
-            case "deviceid"          -> UUID.randomUUID().toString().toUpperCase();
+            case "deviceid"          -> UUID.randomUUID().toString().toUpperCase(java.util.Locale.ROOT);
             case "ipv4"              -> ipv4(rng);
             case "ipv6"              -> ipv6(rng);
             case "public_ip"         -> ipv4Public(rng);
@@ -71,7 +71,7 @@ public final class MetaGen {
             case "useragent"         -> userAgent(rng);
             case "timestamp"         -> String.valueOf(System.currentTimeMillis() / 1000);
             case "timestamp_iso"     -> timestampIso();
-            case "clientversion"     -> String.format("%d.%d.%d", rng.nextInt(1,5), rng.nextInt(0,10), rng.nextInt(0,10));
+            case "clientversion"     -> String.format(java.util.Locale.ROOT, "%d.%d.%d", rng.nextInt(1,5), rng.nextInt(0,10), rng.nextInt(0,10));
             case "bearertoken"       -> "Bearer " + jwt(rng);
             case "signature"         -> signature(qualifier);
             case "apppassword"       -> appPassword(rng);
@@ -82,9 +82,9 @@ public final class MetaGen {
             case "url"               -> url(rng, locale);
             case "color"             -> color(rng, qualifier);
             case "api_key"           -> apiKey(rng);
-            case "totp_code"         -> String.format("%06d", rng.nextInt(0, 1000000));
+            case "totp_code"         -> String.format(java.util.Locale.ROOT, "%06d", rng.nextInt(0, 1000000));
             case "webhook_signature" -> "sha256=" + hash("");
-            case "transaction_id"    -> "TXN" + randomHex(rng, 16).toUpperCase();
+            case "transaction_id"    -> "TXN" + randomHex(rng, 16).toUpperCase(java.util.Locale.ROOT);
             case "slug"              -> slug(rng);
             case "http_method"       -> pick(rng, new String[]{"GET","POST","PUT","PATCH","DELETE","HEAD","OPTIONS"});
             case "http_status_code"  -> String.valueOf(pick(rng, HTTP_STATUS_CODES));
@@ -166,7 +166,7 @@ public final class MetaGen {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < 8; i++) {   // global unicast 2000::/3
             if (i > 0) sb.append(':');
-            sb.append(String.format("%04x", i == 0 ? rng.nextInt(0x2000, 0x4000) : rng.nextInt(0, 65536)));
+            sb.append(String.format(java.util.Locale.ROOT, "%04x", i == 0 ? rng.nextInt(0x2000, 0x4000) : rng.nextInt(0, 65536)));
         }
         return sb.toString();
     }
@@ -177,7 +177,7 @@ public final class MetaGen {
         int idx = rng.nextInt(BROWSER_NAMES.length);
         int lo = BROWSER_MAJOR_RANGE[idx][0], hi = BROWSER_MAJOR_RANGE[idx][1];
         int major = rng.nextInt(lo, hi + 1);
-        return String.format("%d.0.%d.%d", major, rng.nextInt(1000, 10000), rng.nextInt(10, 100));
+        return String.format(java.util.Locale.ROOT, "%d.0.%d.%d", major, rng.nextInt(1000, 10000), rng.nextInt(10, 100));
     }
 
     private static final String[] UA_PLATFORMS = {
@@ -209,8 +209,7 @@ public final class MetaGen {
         long iat = System.currentTimeMillis() / 1000;
         long exp = iat + 3600; // 1 hour
         String sub = UUID.randomUUID().toString();
-        String payload = b64url(String.format(
-            "{\"sub\":\"%s\",\"iss\":\"https://auth.mockjutsu.dev\",\"aud\":\"mockjutsu-api\",\"iat\":%d,\"exp\":%d}",
+        String payload = b64url(String.format(java.util.Locale.ROOT, "{\"sub\":\"%s\",\"iss\":\"https://auth.mockjutsu.dev\",\"aud\":\"mockjutsu-api\",\"iat\":%d,\"exp\":%d}",
             sub, iat, exp));
         byte[] sig = new byte[32];
         SEC.nextBytes(sig);
@@ -231,16 +230,16 @@ public final class MetaGen {
         if ("crc32".equals(algo)) {
             byte[] dummy = new byte[8]; SEC.nextBytes(dummy);
             java.util.zip.CRC32 crc = new java.util.zip.CRC32(); crc.update(dummy);
-            return String.format("%08x", crc.getValue());
+            return String.format(java.util.Locale.ROOT, "%08x", crc.getValue());
         }
         if ("adler32".equals(algo)) {
             byte[] dummy = new byte[8]; SEC.nextBytes(dummy);
             java.util.zip.Adler32 a = new java.util.zip.Adler32(); a.update(dummy);
-            return String.format("%08x", a.getValue());
+            return String.format(java.util.Locale.ROOT, "%08x", a.getValue());
         }
         if ("crc16".equals(algo)) {
             ThreadLocalRandom rng = ThreadLocalRandom.current();
-            return String.format("%04x", rng.nextInt(0x10000));
+            return String.format(java.util.Locale.ROOT, "%04x", rng.nextInt(0x10000));
         }
         // SHA/MD variants — map to byte count
         int bytes = switch (algo) {
@@ -265,7 +264,7 @@ public final class MetaGen {
         int g = Integer.parseInt(hex.substring(3,5), 16);
         int b = Integer.parseInt(hex.substring(5,7), 16);
         return switch (format.trim().toLowerCase(java.util.Locale.ROOT)) {
-            case "rgb"  -> String.format("rgb(%d, %d, %d)", r, g, b);
+            case "rgb"  -> String.format(java.util.Locale.ROOT, "rgb(%d, %d, %d)", r, g, b);
             case "hsl"  -> rgbToHsl(r, g, b);
             case "name" -> name;
             case "hex", "" -> hex;
@@ -287,7 +286,7 @@ public final class MetaGen {
             else h = (rf - gf) / d + 4;
             h /= 6.0;
         }
-        return String.format("hsl(%d, %d%%, %d%%)", (int)(h*360), (int)(s*100), (int)(l*100));
+        return String.format(java.util.Locale.ROOT, "hsl(%d, %d%%, %d%%)", (int)(h*360), (int)(s*100), (int)(l*100));
     }
 
     // ── Signature ─────────────────────────────────────────────────────────────
@@ -351,7 +350,7 @@ public final class MetaGen {
 
     private static String macAddress(ThreadLocalRandom rng) {
         return OUI_PREFIXES[rng.nextInt(OUI_PREFIXES.length)] + ":" +
-               String.format("%02X:%02X:%02X",
+               String.format(java.util.Locale.ROOT, "%02X:%02X:%02X",
                    rng.nextInt(256), rng.nextInt(256), rng.nextInt(256));
     }
 
@@ -415,7 +414,7 @@ public final class MetaGen {
 
     private static String hostname(ThreadLocalRandom rng) {
         String prefix = pick(rng, HOSTNAME_WORDS);
-        String suffix = rng.nextDouble() < 0.5 ? String.format("-%02d", rng.nextInt(1, 100)) : "";
+        String suffix = rng.nextDouble() < 0.5 ? String.format(java.util.Locale.ROOT, "-%02d", rng.nextInt(1, 100)) : "";
         return prefix + suffix;
     }
 

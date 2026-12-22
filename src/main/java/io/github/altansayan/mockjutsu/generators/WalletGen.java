@@ -66,11 +66,11 @@ public final class WalletGen {
 
     private static String solWallet() {
         try {
-            byte[] privKey = new byte[32];
-            SEC.nextBytes(privKey);
-            byte[] pubKey = EcCrypto.ed25519PublicKey(privKey);
+            byte[] keys = EcCrypto.ed25519KeyPair();
+            byte[] privKey = Arrays.copyOfRange(keys, 0, 32);
+            byte[] pubKey  = Arrays.copyOfRange(keys, 32, 64);
             String address = EcCrypto.base58Encode(pubKey);
-            String keypair = EcCrypto.base58Encode(concat(privKey, pubKey));
+            String keypair = EcCrypto.base58Encode(keys);
             return "{\"private_key\":\"" + bytesToHex(privKey) +
                    "\",\"public_key\":\"" + bytesToHex(pubKey) +
                    "\",\"address\":\"" + address +
@@ -99,8 +99,6 @@ public final class WalletGen {
     }
 
     private static String bytesToHex(byte[] b) {
-        StringBuilder sb = new StringBuilder(b.length * 2);
-        for (byte v : b) sb.append(String.format("%02x", v));
-        return sb.toString();
+        return java.util.HexFormat.of().formatHex(b);
     }
 }

@@ -93,17 +93,19 @@ public enum MockJutsuLocale {
 
     /**
      * Parses a locale string to the corresponding enum constant, case-insensitive.
-     * Falls back to {@link #US} if the locale is {@code null}, blank, or unrecognised.
+     * {@code null} or blank gives {@link #US}; an unknown value throws InvalidParameterException.
      *
      * @param locale a locale string such as {@code "TR"}, {@code "de"}, {@code "GB"}
      * @return the matching enum constant, or {@link #US} as the default
      */
     public static MockJutsuLocale of(String locale) {
         if (locale == null || locale.isBlank()) return US;
+        String code = locale.trim().toUpperCase(java.util.Locale.ROOT);
+        if ("UK".equals(code)) return GB;
         try {
-            return valueOf(locale.trim().toUpperCase());
+            return valueOf(code);
         } catch (IllegalArgumentException e) {
-            return US;
+            throw new io.github.altansayan.mockjutsu.InvalidParameterException("Unknown locale '" + locale + "'");
         }
     }
 }

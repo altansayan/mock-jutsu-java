@@ -88,7 +88,7 @@ public final class NmeaGen {
     static String nmeaChecksum(String sentence) {
         int cs = 0;
         for (char c : sentence.toCharArray()) cs ^= c;
-        return String.format("%02X", cs);
+        return String.format(java.util.Locale.ROOT, "%02X", cs);
     }
 
     private static String latNmea(double deg) {

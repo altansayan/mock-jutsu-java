@@ -55,7 +55,7 @@ public final class EcommerceGen {
     }
 
     private static String trackingNumber(ThreadLocalRandom rng, String carrier) {
-        return switch (carrier.toLowerCase()) {
+        return switch (carrier.toLowerCase(java.util.Locale.ROOT)) {
             case "fedex" -> fedexTracking(rng);
             case "ups"   -> upsTracking(rng);
             case "dhl"   -> dhlTracking(rng);
@@ -65,21 +65,38 @@ public final class EcommerceGen {
         };
     }
 
+    // FedEx Express: 11 digits + check digit — weights 3,1,7 repeating, sum mod 11, mod 10.
+    // Source of both carrier algorithms: jkeen/tracking_number_data, verified with its sample numbers.
     private static String fedexTracking(ThreadLocalRandom rng) {
-        int len = rng.nextBoolean() ? 12 : 15;
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < len; i++) sb.append(rng.nextInt(10));
-        return sb.toString();
+        StringBuilder sb = new StringBuilder(12);
+        for (int i = 0; i < 11; i++) sb.append(rng.nextInt(10));
+        return sb.append(fedexCheck(sb)).toString();
     }
 
+    static int fedexCheck(CharSequence body) {
+        int[] weights = {3, 1, 7};
+        int sum = 0;
+        for (int i = 0; i < 11; i++) sum += (body.charAt(i) - '0') * weights[i % 3];
+        return sum % 11 % 10;
+    }
+
+    // UPS: 1Z + 6 shipper characters + 2-digit service + 7-digit package number + check digit = 18.
     private static String upsTracking(ThreadLocalRandom rng) {
-        String chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
         StringBuilder sb = new StringBuilder("1Z");
-        for (int i = 0; i < 6; i++) sb.append(chars.charAt(rng.nextInt(chars.length())));
-        sb.append(String.format("%02d", rng.nextInt(100)));
-        for (int i = 0; i < 8; i++) sb.append(chars.charAt(rng.nextInt(chars.length())));
-        sb.append(rng.nextInt(10));
-        return sb.toString();
+        for (int i = 0; i < 6; i++) sb.append(ORD_CHARS.charAt(rng.nextInt(ORD_CHARS.length())));
+        for (int i = 0; i < 9; i++) sb.append(rng.nextInt(10));
+        return sb.append(upsCheck(sb.substring(2))).toString();
+    }
+
+    /** Letters count as (ASCII − 3) mod 10; every second character counts twice; mod 10. */
+    static int upsCheck(String body) {
+        int sum = 0;
+        for (int i = 0; i < body.length(); i++) {
+            char c = body.charAt(i);
+            int v = c <= '9' ? c - '0' : (c - 3) % 10;
+            sum += i % 2 == 0 ? v : 2 * v;
+        }
+        return (10 - sum % 10) % 10;
     }
 
     // SKU: {2-4 uppercase letters}-{4-8 digits}

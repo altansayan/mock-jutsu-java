@@ -653,7 +653,7 @@ public enum DataType {
      */
     public static DataType of(String key) {
         if (key == null || key.isBlank()) return null;
-        String lower = key.trim().toLowerCase();
+        String lower = key.trim().toLowerCase(java.util.Locale.ROOT);
         for (DataType dt : values()) {
             if (dt.key.equals(lower)) return dt;
         }

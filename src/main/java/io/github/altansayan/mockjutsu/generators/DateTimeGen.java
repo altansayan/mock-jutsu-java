@@ -49,9 +49,13 @@ public final class DateTimeGen {
         LocalDate end   = LocalDate.now();
         if (!qualifier.isEmpty()) {
             String[] parts = qualifier.split("\\|", 2);
+            boolean noStart = parts[0].isBlank(), noEnd = parts.length < 2 || parts[1].isBlank();
             try {
-                if (!parts[0].isBlank()) start = LocalDate.parse(parts[0].trim());
-                if (parts.length > 1 && !parts[1].isBlank()) end = LocalDate.parse(parts[1].trim());
+                if (!noStart) start = LocalDate.parse(parts[0].trim());
+                if (!noEnd)   end   = LocalDate.parse(parts[1].trim());
+                // one-sided range: the missing side stays within 5 years of the given one
+                if (noEnd && start.isAfter(end))   end = start.plusYears(5);
+                if (noStart && end.isBefore(start.plusYears(5))) start = end.minusYears(5);
             } catch (java.time.format.DateTimeParseException e) {
                 throw new InvalidParameterException("date_between qualifier must be 'YYYY-MM-DD|YYYY-MM-DD', got '" + qualifier + "'");
             }
@@ -76,7 +80,7 @@ public final class DateTimeGen {
     }
 
     private static String timeOnly(ThreadLocalRandom rng) {
-        return String.format("%02d:%02d:%02d", rng.nextInt(24), rng.nextInt(60), rng.nextInt(60));
+        return String.format(java.util.Locale.ROOT, "%02d:%02d:%02d", rng.nextInt(24), rng.nextInt(60), rng.nextInt(60));
     }
 
     private static String pastDatetime(ThreadLocalRandom rng) {

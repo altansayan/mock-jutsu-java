@@ -58,7 +58,7 @@ public final class Iban {
             case "FR" -> parts[3] = ribKey(parts[0], parts[1], parts[2]);
             case "BE" -> {
                 long k = Long.parseLong(parts[0] + parts[1]) % 97;
-                parts[2] = String.format("%02d", k == 0 ? 97 : k);
+                parts[2] = String.format(java.util.Locale.ROOT, "%02d", k == 0 ? 97 : k);
             }
             case "ES" -> parts[2] = esDc("00" + parts[0] + parts[1]) + esDc(parts[3]);
             case "IT" -> parts[0] = itCin(parts[1] + parts[2] + parts[3]);
@@ -85,7 +85,7 @@ public final class Iban {
         java.math.BigInteger total = java.math.BigInteger.valueOf(89).multiply(new java.math.BigInteger(bank))
             .add(java.math.BigInteger.valueOf(15).multiply(new java.math.BigInteger(branch)))
             .add(java.math.BigInteger.valueOf(3).multiply(new java.math.BigInteger(acc.toString())));
-        return String.format("%02d", 97 - total.mod(java.math.BigInteger.valueOf(97)).intValue());
+        return String.format(java.util.Locale.ROOT, "%02d", 97 - total.mod(java.math.BigInteger.valueOf(97)).intValue());
     }
 
     private static String esDc(String digits) {

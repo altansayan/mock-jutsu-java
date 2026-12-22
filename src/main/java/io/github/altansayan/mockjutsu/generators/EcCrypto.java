@@ -46,8 +46,8 @@ final class EcCrypto {
         return new Point(x3, y3);
     }
 
-    /** Scalar-multiply the secp256k1 base point by k. Returns affine (x, y). */
-    static Point secpMultiplyBase(BigInteger k) {
+    /** secp256k1 k·G, plain double-and-add. Reference for the tests of {@link #secpMultiplyBase}. */
+    static Point secpMultiplyBaseSlow(BigInteger k) {
         Point result = null;
         Point base = new Point(SECP_GX, SECP_GY);
         Point addend = base;
@@ -57,6 +57,63 @@ final class EcCrypto {
             k = k.shiftRight(1);
         }
         return result;
+    }
+
+    /** SECP_TABLE[w][d-1] = d·16^w·G: k·G becomes at most 64 additions and no doubling. */
+    private static final class SecpTable {
+        static final Point[][] T = new Point[64][15];
+        static {
+            Point base = new Point(SECP_GX, SECP_GY);
+            for (Point[] window : T) {
+                window[0] = base;
+                for (int d = 1; d < 15; d++) window[d] = secpAdd(window[d - 1], base, SECP_P);
+                base = secpAdd(window[14], base, SECP_P);
+            }
+        }
+    }
+
+    /** secp256k1 k·G for 0 &lt; k &lt; n, in Jacobian coordinates (one modular inversion in total). */
+    static Point secpMultiplyBase(BigInteger k) {
+        final BigInteger p = SECP_P;
+        BigInteger x = null, y = null, z = null;
+        for (int w = 0; w < 64; w++) {
+            int d = k.shiftRight(4 * w).intValue() & 15;
+            if (d == 0) continue;
+            Point q = SecpTable.T[w][d - 1];
+            if (x == null) { x = q.x; y = q.y; z = BigInteger.ONE; continue; }
+            // mixed addition. The sum so far is below 16^w and q is a multiple of 16^w, so they are never
+            // equal; they are opposite only for k = n, which is outside the domain.
+            BigInteger zz = z.multiply(z).mod(p);
+            BigInteger h  = q.x.multiply(zz).subtract(x).mod(p);
+            BigInteger r  = q.y.multiply(zz).mod(p).multiply(z).subtract(y).mod(p);
+            BigInteger hh = h.multiply(h).mod(p);
+            BigInteger hhh = hh.multiply(h).mod(p);
+            BigInteger v  = x.multiply(hh).mod(p);
+            BigInteger x3 = r.multiply(r).subtract(hhh).subtract(v.shiftLeft(1)).mod(p);
+            y = r.multiply(v.subtract(x3)).subtract(y.multiply(hhh)).mod(p);
+            x = x3;
+            z = z.multiply(h).mod(p);
+        }
+        if (x == null) throw new IllegalArgumentException("k must be positive");
+        BigInteger zi  = z.modInverse(p);
+        BigInteger zi2 = zi.multiply(zi).mod(p);
+        return new Point(x.multiply(zi2).mod(p), y.multiply(zi2).mod(p).multiply(zi).mod(p));
+    }
+
+    private static final ThreadLocal<java.security.KeyPairGenerator> ED25519 = ThreadLocal.withInitial(() -> {
+        try { return java.security.KeyPairGenerator.getInstance("Ed25519"); }
+        catch (NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+    });
+
+    /** New Ed25519 key pair from the JDK: 32-byte seed followed by the 32-byte public key (RFC 8032). */
+    static byte[] ed25519KeyPair() {
+        java.security.KeyPair pair = ED25519.get().generateKeyPair();
+        byte[] pkcs8 = pair.getPrivate().getEncoded();   // RFC 8410: both encodings end with the raw key
+        byte[] x509  = pair.getPublic().getEncoded();
+        byte[] out = new byte[64];
+        System.arraycopy(pkcs8, pkcs8.length - 32, out, 0, 32);
+        System.arraycopy(x509, x509.length - 32, out, 32, 32);
+        return out;
     }
 
     // ── P-256 (secp256r1 / prime256v1) curve parameters ──────────────────────
@@ -433,10 +490,10 @@ final class EcCrypto {
     /** EIP-55 mixed-case checksum address from a 20-byte address. */
     static String eip55(byte[] addr20) {
         StringBuilder hexLower = new StringBuilder();
-        for (byte b : addr20) hexLower.append(String.format("%02x", b));
+        for (byte b : addr20) hexLower.append(String.format(java.util.Locale.ROOT, "%02x", b));
         byte[] hashBytes = keccak256(hexLower.toString().getBytes(java.nio.charset.StandardCharsets.US_ASCII));
         StringBuilder hashHex = new StringBuilder();
-        for (byte b : hashBytes) hashHex.append(String.format("%02x", b));
+        for (byte b : hashBytes) hashHex.append(String.format(java.util.Locale.ROOT, "%02x", b));
         StringBuilder out = new StringBuilder("0x");
         String lower = hexLower.toString();
         for (int i = 0; i < lower.length(); i++) {
@@ -449,7 +506,7 @@ final class EcCrypto {
 
     static String bytesToHex(byte[] b) {
         StringBuilder sb = new StringBuilder(b.length * 2);
-        for (byte v : b) sb.append(String.format("%02x", v));
+        for (byte v : b) sb.append(String.format(java.util.Locale.ROOT, "%02x", v));
         return sb.toString();
     }
 }

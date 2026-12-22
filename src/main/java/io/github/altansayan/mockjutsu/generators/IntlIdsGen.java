@@ -103,7 +103,7 @@ public final class IntlIdsGen {
         return r < 26 ? (char)('A' + r) : (char)('0' + r - 26);
     }
     private static String padLeft(int v, int width) {
-        return String.format("%0" + width + "d", v);
+        return String.format(java.util.Locale.ROOT, "%0" + width + "d", v);
     }
 
     // ── DNI/NIE letter table ──────────────────────────────────────────────────
@@ -210,7 +210,7 @@ public final class IntlIdsGen {
         int month = rng().nextInt(1, 13);
         int day = rng().nextInt(1, 29);
         String seq = padLeft(rng().nextInt(1, 1000), 3);
-        String partial = area + String.format("%04d%02d%02d", year, month, day) + seq;
+        String partial = area + String.format(java.util.Locale.ROOT, "%04d%02d%02d", year, month, day) + seq;
         return partial + cnRicCheck(partial);
     }
 
@@ -247,7 +247,7 @@ public final class IntlIdsGen {
             // position 17: digit → born before 2000, letter → 2000 or later (RENAPO)
             String alnum = year < 2000 ? String.valueOf(rng().nextInt(10))
                                        : String.valueOf((char) ('A' + rng().nextInt(26)));
-            String partial = block + String.format("%02d%02d%02d", year % 100, month, day)
+            String partial = block + String.format(java.util.Locale.ROOT, "%02d%02d%02d", year % 100, month, day)
                            + gender + state + c1 + c2 + c3 + alnum;
             // compute check digit
             int s = 0;
@@ -269,7 +269,7 @@ public final class IntlIdsGen {
         String homoclave = String.valueOf(CURP_ALNUM36.charAt(rng().nextInt(CURP_ALNUM36.length())))
                           + String.valueOf(CURP_ALNUM36.charAt(rng().nextInt(CURP_ALNUM36.length())));
         String hd = String.valueOf(rng().nextInt(10));
-        return letters + String.format("%02d%02d%02d", year % 100, month, day) + homoclave + hd;
+        return letters + String.format(java.util.Locale.ROOT, "%02d%02d%02d", year % 100, month, day) + homoclave + hd;
     }
 
     // ── IT Codice Fiscale ─────────────────────────────────────────────────────
@@ -288,8 +288,8 @@ public final class IntlIdsGen {
         boolean female = rng().nextBoolean();
         int day = female ? dayBase + 40 : dayBase;
         String mun = randAlphas(1) + randDigits(3);
-        String partial = (surname + name + String.format("%02d", year % 100) + month
-                        + String.format("%02d", day) + mun).toUpperCase();
+        String partial = (surname + name + String.format(java.util.Locale.ROOT, "%02d", year % 100) + month
+                        + String.format(java.util.Locale.ROOT, "%02d", day) + mun).toUpperCase(java.util.Locale.ROOT);
         int sum = 0;
         for (int i = 0; i < 15; i++) {
             char c = partial.charAt(i);
@@ -310,7 +310,7 @@ public final class IntlIdsGen {
     // ── ES DNI ────────────────────────────────────────────────────────────────
     private static String genEsDni() {
         int num = rng().nextInt(10000000, 100000000);
-        return String.format("%08d", num) + DNI_LETTERS.charAt(num % 23);
+        return String.format(java.util.Locale.ROOT, "%08d", num) + DNI_LETTERS.charAt(num % 23);
     }
 
     // ── ES NIE ────────────────────────────────────────────────────────────────
@@ -318,8 +318,8 @@ public final class IntlIdsGen {
         char prefix = "XYZ".charAt(rng().nextInt(3));
         int prefixVal = "XYZ".indexOf(prefix);
         int num = rng().nextInt(1000000, 10000000);
-        int forMod = Integer.parseInt(prefixVal + String.format("%07d", num));
-        return prefix + String.format("%07d", num) + DNI_LETTERS.charAt(forMod % 23);
+        int forMod = Integer.parseInt(prefixVal + String.format(java.util.Locale.ROOT, "%07d", num));
+        return prefix + String.format(java.util.Locale.ROOT, "%07d", num) + DNI_LETTERS.charAt(forMod % 23);
     }
 
     // ── ES CCC ────────────────────────────────────────────────────────────────
@@ -434,11 +434,11 @@ public final class IntlIdsGen {
         int pb = rng().nextInt(0, 97);
         int xx = rng().nextInt(0, 100);
         int cc = rng().nextInt(0, 10);
-        String base = String.format("%02d%02d%02d%d%02d%02d%d", yy, month, day, gender, pb, xx, cc);
+        String base = String.format(java.util.Locale.ROOT, "%02d%02d%02d%d%02d%02d%d", yy, month, day, gender, pb, xx, cc);
         int s = 0;
         for (int i = 0; i < 12; i++) s += (base.charAt(i) - '0') * weights[i];
         int check = (11 - s % 11) % 10;
-        return String.format("%02d%02d%02d-%d%02d%02d%d%d", yy, month, day, gender, pb, xx, cc, check);
+        return String.format(java.util.Locale.ROOT, "%02d%02d%02d-%d%02d%02d%d%d", yy, month, day, gender, pb, xx, cc, check);
     }
 
     // ── KR BRN ────────────────────────────────────────────────────────────────
@@ -447,7 +447,7 @@ public final class IntlIdsGen {
         int office = rng().nextInt(101, 1000);
         int mid = rng().nextInt(10, 100);
         int tail = rng().nextInt(10000, 100000);
-        return String.format("%03d-%02d-%05d", office, mid, tail);
+        return String.format(java.util.Locale.ROOT, "%03d-%02d-%05d", office, mid, tail);
     }
 
     // ── NL BSN ────────────────────────────────────────────────────────────────
@@ -472,7 +472,7 @@ public final class IntlIdsGen {
         int month = rng().nextInt(1, 13);
         int day = rng().nextInt(1, 29);
         int encMonth = month + (year >= 2000 ? 20 : 0);
-        String partial = String.format("%02d%02d%02d", year % 100, encMonth, day) + randDigits(4);
+        String partial = String.format(java.util.Locale.ROOT, "%02d%02d%02d", year % 100, encMonth, day) + randDigits(4);
         int[] w = {1,3,7,9,1,3,7,9,1,3};
         int s = 0;
         for (int i = 0; i < 10; i++) s += (partial.charAt(i) - '0') * w[i];
@@ -485,9 +485,9 @@ public final class IntlIdsGen {
         int year = rng().nextInt(1950, 2006);
         int month = rng().nextInt(1, 13);
         int day = rng().nextInt(1, 29);
-        String partial = String.format("%02d%02d%02d", year % 100, month, day) + randDigits(3);
+        String partial = String.format(java.util.Locale.ROOT, "%02d%02d%02d", year % 100, month, day) + randDigits(3);
         int check = luhnCheck(partial);
-        return String.format("%04d%02d%02d-%s%d", year, month, day, partial.substring(6), check);
+        return String.format(java.util.Locale.ROOT, "%04d%02d%02d-%s%d", year, month, day, partial.substring(6), check);
     }
 
     // ── DK CPR ────────────────────────────────────────────────────────────────
@@ -496,7 +496,7 @@ public final class IntlIdsGen {
         int month = rng().nextInt(1, 13);
         int day = rng().nextInt(1, 29);
         int seq = rng().nextInt(0, 4000);
-        return String.format("%02d%02d%02d-%04d", day, month, year % 100, seq);
+        return String.format(java.util.Locale.ROOT, "%02d%02d%02d-%04d", day, month, year % 100, seq);
     }
 
     // ── FI Hetu ───────────────────────────────────────────────────────────────
@@ -507,9 +507,9 @@ public final class IntlIdsGen {
         int day = rng().nextInt(1, 29);
         int seq = rng().nextInt(2, 900);
         char sep = year < 2000 ? '-' : 'A';
-        String partial = String.format("%02d%02d%02d", day, month, year % 100) + String.format("%03d", seq);
+        String partial = String.format(java.util.Locale.ROOT, "%02d%02d%02d", day, month, year % 100) + String.format(java.util.Locale.ROOT, "%03d", seq);
         int r = Integer.parseInt(partial) % 31;
-        return String.format("%02d%02d%02d%c%03d%c", day, month, year % 100, sep, seq, HETU_CHARS.charAt(r));
+        return String.format(java.util.Locale.ROOT, "%02d%02d%02d%c%03d%c", day, month, year % 100, sep, seq, HETU_CHARS.charAt(r));
     }
 
     // ── NO Fødselsnummer ─────────────────────────────────────────────────────
@@ -520,7 +520,7 @@ public final class IntlIdsGen {
             int day = rng().nextInt(1, 29);
             // individual number: 000–499 → 1900–1999, 500–999 → 2000–2039 (Skatteetaten)
             int ind = year < 2000 ? rng().nextInt(0, 500) : rng().nextInt(500, 1000);
-            String partial = String.format("%02d%02d%02d%03d", day, month, year % 100, ind);
+            String partial = String.format(java.util.Locale.ROOT, "%02d%02d%02d%03d", day, month, year % 100, ind);
             int[] w1 = {3,7,6,1,8,9,4,5,2};
             int s1 = 0;
             for (int i = 0; i < 9; i++) s1 += (partial.charAt(i) - '0') * w1[i];
@@ -546,7 +546,7 @@ public final class IntlIdsGen {
         for (int i = 0; i < 9; i++) s += -w[i] * (body.charAt(i) - '0');
         // compute first 2 check digits: 11 + (s-1) % 89
         int check2val = 11 + ((s - 1) % 89 + 89) % 89;
-        return String.format("%02d", check2val) + body;
+        return String.format(java.util.Locale.ROOT, "%02d", check2val) + body;
     }
 
     // ── AU TFN ────────────────────────────────────────────────────────────────
@@ -598,7 +598,7 @@ public final class IntlIdsGen {
         int day = rng().nextInt(1, 29);
         String bp = MY_BP_CODES[rng().nextInt(MY_BP_CODES.length)];
         int seq = rng().nextInt(1, 10000);
-        return String.format("%02d%02d%02d-%s-%04d", year % 100, month, day, bp, seq);
+        return String.format(java.util.Locale.ROOT, "%02d%02d%02d-%s-%04d", year % 100, month, day, bp, seq);
     }
 
     // ── TH PIN ────────────────────────────────────────────────────────────────
@@ -640,7 +640,7 @@ public final class IntlIdsGen {
         int gender = rng().nextInt(0, 10000);
         int citizen = 0;
         // 12 digits before check: date(6) + gender/sequence(4) + citizenship(1) + race digit(1, always 8)
-        String partial = String.format("%02d%02d%02d%04d%d8", year % 100, month, day, gender, citizen);
+        String partial = String.format(java.util.Locale.ROOT, "%02d%02d%02d%04d%d8", year % 100, month, day, gender, citizen);
         int check = luhnCheck(partial);
         return partial + check;
     }
@@ -655,7 +655,7 @@ public final class IntlIdsGen {
     private static String genNzIrd() {
         while (true) {
             int base = rng().nextInt(1000001, 15000000);
-            String s = String.format("%08d", base);
+            String s = String.format(java.util.Locale.ROOT, "%08d", base);
             int[] w1 = {3,2,7,6,5,4,3,2};
             int sum1 = 0;
             for (int i = 0; i < 8; i++) sum1 += (s.charAt(i) - '0') * w1[i];
@@ -682,8 +682,8 @@ public final class IntlIdsGen {
     private static String genArCuit() {
         int[] prefixes = {20,23,24,27,30,33,34};
         int prefix = prefixes[rng().nextInt(prefixes.length)];
-        String body = String.format("%08d", rng().nextInt(1000000, 100000000));
-        String partial = String.format("%02d%s", prefix, body);
+        String body = String.format(java.util.Locale.ROOT, "%08d", rng().nextInt(1000000, 100000000));
+        String partial = String.format(java.util.Locale.ROOT, "%02d%s", prefix, body);
         int[] w = {5,4,3,2,7,6,5,4,3,2};
         int s = 0;
         for (int i = 0; i < 10; i++) s += (partial.charAt(i) - '0') * w[i];
@@ -706,7 +706,7 @@ public final class IntlIdsGen {
         for (int i = 0; i < digits.length; i++) s += digits[digits.length - 1 - i] * w[i % 6];
         int r = 11 - s % 11;
         String check = r == 11 ? "0" : r == 10 ? "K" : String.valueOf(r);
-        return String.format("%,d", num).replace(",", ".") + "-" + check;
+        return String.format(java.util.Locale.ROOT, "%,d", num).replace(",", ".") + "-" + check;
     }
 
     // ── CO NIT ────────────────────────────────────────────────────────────────
@@ -740,7 +740,7 @@ public final class IntlIdsGen {
         int day = rng().nextInt(1, 29);
         int county = rng().nextInt(1, 47);
         int seq = rng().nextInt(1, 1000);
-        String partial = String.format("%d%02d%02d%02d%02d%03d", s, year % 100, month, day, county, seq);
+        String partial = String.format(java.util.Locale.ROOT, "%d%02d%02d%02d%02d%03d", s, year % 100, month, day, county, seq);
         int[] w = {2,7,9,1,4,6,3,5,8,2,7,9};
         int sum = 0;
         for (int i = 0; i < 12; i++) sum += (partial.charAt(i) - '0') * w[i];
@@ -753,7 +753,7 @@ public final class IntlIdsGen {
     private static String genRoCui() {
         int body = rng().nextInt(1000000, 100000000);
         String s = String.valueOf(body);
-        String padded = String.format("%09d", body);
+        String padded = String.format(java.util.Locale.ROOT, "%09d", body);
         int[] w = {7,5,3,2,1,7,5,3,2};
         int sum = 0;
         for (int i = 0; i < 9; i++) sum += (padded.charAt(i) - '0') * w[i];
@@ -775,7 +775,7 @@ public final class IntlIdsGen {
         int month = rng().nextInt(1, 13);
         int day = rng().nextInt(1, 29);
         int encMonth = year >= 2000 ? month + 40 : month;   // EGN: +20 → 1800s, +40 → 2000s
-        String partial = String.format("%02d%02d%02d", year % 100, encMonth, day) + randDigits(3);
+        String partial = String.format(java.util.Locale.ROOT, "%02d%02d%02d", year % 100, encMonth, day) + randDigits(3);
         int[] w = {2,4,8,5,10,9,7,3,6};
         int s = 0;
         for (int i = 0; i < 9; i++) s += (partial.charAt(i) - '0') * w[i];
@@ -790,7 +790,7 @@ public final class IntlIdsGen {
         int gender = (year < 2000 ? 3 : 5) + (rng().nextBoolean() ? 0 : 1);
         int month = rng().nextInt(1, 13);
         int day = rng().nextInt(1, 29);
-        String partial = gender + String.format("%02d%02d%02d", year % 100, month, day) + randDigits(3);
+        String partial = gender + String.format(java.util.Locale.ROOT, "%02d%02d%02d", year % 100, month, day) + randDigits(3);
         int[] w1 = {1,2,3,4,5,6,7,8,9,1};
         int s1 = 0;
         for (int i = 0; i < 10; i++) s1 += (partial.charAt(i) - '0') * w1[i];
@@ -811,7 +811,7 @@ public final class IntlIdsGen {
         int gender = (year < 2000 ? 3 : 5) + (rng().nextBoolean() ? 0 : 1);
         int month = rng().nextInt(1, 13);
         int day = rng().nextInt(1, 29);
-        String partial = gender + String.format("%02d%02d%02d", year % 100, month, day) + randDigits(3);
+        String partial = gender + String.format(java.util.Locale.ROOT, "%02d%02d%02d", year % 100, month, day) + randDigits(3);
         int[] w1 = {1,2,3,4,5,6,7,8,9,1};
         int s1 = 0;
         for (int i = 0; i < 10; i++) s1 += (partial.charAt(i) - '0') * w1[i];

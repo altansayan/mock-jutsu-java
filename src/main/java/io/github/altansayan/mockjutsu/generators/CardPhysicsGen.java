@@ -67,14 +67,14 @@ public final class CardPhysicsGen {
         byte[] b = new byte[8];
         SEC.nextBytes(b);
         StringBuilder sb = new StringBuilder(16);
-        for (byte v : b) sb.append(String.format("%02X", v));
+        for (byte v : b) sb.append(String.format(java.util.Locale.ROOT, "%02X", v));
         return sb.toString();
     }
 
     // ── EMV ATC (tag 9F36) — 2 bytes = 4 hex ────────────────────────────────
 
     static String emvAtc(ThreadLocalRandom rng) {
-        return String.format("%04X", rng.nextInt(1, 10000));
+        return String.format(java.util.Locale.ROOT, "%04X", rng.nextInt(1, 10000));
     }
 
     // ── EMV IAD (tag 9F10) — starts with 0A, 11 bytes = 22 hex ──────────────
@@ -86,7 +86,7 @@ public final class CardPhysicsGen {
         int cvr = rng.nextInt(0, 65536);
         long add = rng.nextLong(0, 4294967296L);
         int pad = rng.nextInt(0, 65536);
-        return String.format("0A%02X%02X%04X%08X%04X", dki, cvn, cvr, add, pad);
+        return String.format(java.util.Locale.ROOT, "0A%02X%02X%04X%08X%04X", dki, cvn, cvr, add, pad);
     }
 
     // ── ISO 8583 Auth Request (MTI 0100) ─────────────────────────────────────
@@ -94,9 +94,9 @@ public final class CardPhysicsGen {
     static String iso8583AuthReq(ThreadLocalRandom rng, String locale) {
         String pan = FinancialGen.cardnum(rng, locale);
         int currYy = java.time.LocalDate.now().getYear() % 100;
-        String exp = String.format("%02d%02d", currYy + rng.nextInt(1, 6), rng.nextInt(1, 13));
+        String exp = String.format(java.util.Locale.ROOT, "%02d%02d", currYy + rng.nextInt(1, 6), rng.nextInt(1, 13));
         java.time.LocalDateTime now = java.time.LocalDateTime.now();
-        String trace = String.format("%06d", rng.nextInt(1, 1000000));
+        String trace = String.format(java.util.Locale.ROOT, "%06d", rng.nextInt(1, 1000000));
         String rrn = "MOCKJ" + hexRng(rng, 7);
         String tid = "MOCKJT" + rng.nextInt(10, 100);
         String mid = "MOCKJM" + rng.nextInt(100000000, 1000000000);
@@ -112,7 +112,7 @@ public final class CardPhysicsGen {
             "BITMAP:" + BITMAP_AUTH_REQ,
             "DE002:" + pan,
             "DE003:000000",
-            "DE004:" + String.format("%012d", amount),
+            "DE004:" + String.format(java.util.Locale.ROOT, "%012d", amount),
             "DE007:" + mmddHHmmss,
             "DE011:" + trace,
             "DE012:" + hhmmss,
@@ -133,7 +133,7 @@ public final class CardPhysicsGen {
     static String iso8583AuthResp(ThreadLocalRandom rng, String locale) {
         String pan = FinancialGen.cardnum(rng, locale);
         java.time.LocalDateTime now = java.time.LocalDateTime.now();
-        String trace = String.format("%06d", rng.nextInt(1, 1000000));
+        String trace = String.format(java.util.Locale.ROOT, "%06d", rng.nextInt(1, 1000000));
         String authCode = "MOCKJ" + rng.nextInt(1, 10);
         String respCode = RESPONSE_CODES[rng.nextInt(RESPONSE_CODES.length)];
         String tid = "MOCKJT" + rng.nextInt(10, 100);
@@ -149,7 +149,7 @@ public final class CardPhysicsGen {
             "BITMAP:" + BITMAP_AUTH_RESP,
             "DE002:" + pan,
             "DE003:000000",
-            "DE004:" + String.format("%012d", amount),
+            "DE004:" + String.format(java.util.Locale.ROOT, "%012d", amount),
             "DE007:" + mmddHHmmss,
             "DE011:" + trace,
             "DE012:" + hhmmss,
@@ -166,13 +166,13 @@ public final class CardPhysicsGen {
     static String iso8583Reversal(ThreadLocalRandom rng, String locale) {
         String pan = FinancialGen.cardnum(rng, locale);
         java.time.LocalDateTime now = java.time.LocalDateTime.now();
-        String trace = String.format("%06d", rng.nextInt(1, 1000000));
+        String trace = String.format(java.util.Locale.ROOT, "%06d", rng.nextInt(1, 1000000));
         String rrn = "MOCKJ" + hexRng(rng, 7);
         String tid = "MOCKJT" + rng.nextInt(10, 100);
         String mid = "MOCKJM" + rng.nextInt(100000000, 1000000000);
         String ccy = CURRENCY.getOrDefault(locale, CURRENCY.get("TR"))[0];
         int amount = rng.nextInt(100, 10000000);
-        String origTrace = String.format("%06d", rng.nextInt(1, 1000000));
+        String origTrace = String.format(java.util.Locale.ROOT, "%06d", rng.nextInt(1, 1000000));
         String acqId = String.valueOf(rng.nextLong(10_000_000_000L, 100_000_000_000L));   // n 11
         String fwdId = String.valueOf(rng.nextLong(10_000_000_000L, 100_000_000_000L));   // n 11
 
@@ -187,7 +187,7 @@ public final class CardPhysicsGen {
             "BITMAP:" + BITMAP_REVERSAL,
             "DE002:" + pan,
             "DE003:000000",
-            "DE004:" + String.format("%012d", amount),
+            "DE004:" + String.format(java.util.Locale.ROOT, "%012d", amount),
             "DE007:" + mmddHHmmss,
             "DE011:" + trace,
             "DE012:" + hhmmss,
@@ -211,7 +211,7 @@ public final class CardPhysicsGen {
         int expYy = currYy + rng.nextInt(1, 6);
         int expMm = rng.nextInt(1, 13);
         double amount = rng.nextInt(2000, 1000001) / 100.0;
-        String trace = String.format("%06d", rng.nextInt(1, 1000000));
+        String trace = String.format(java.util.Locale.ROOT, "%06d", rng.nextInt(1, 1000000));
         String sessionId = "MOCKJ-ATM-" + randomHexUpper(rng, 8);
         String tid = "MOCKJT" + rng.nextInt(10, 100);
         String authCode = "MOCKJ" + rng.nextInt(1, 10);
@@ -221,7 +221,7 @@ public final class CardPhysicsGen {
         return "{\"session_id\": \"" + sessionId + "\", \"terminal_id\": \"" + tid + "\"," +
             " \"terminal_location\": \"MOCKJ Bank Branch " + rng.nextInt(1, 100) + "\"," +
             " \"card_scheme\": \"VISA\", \"masked_pan\": \"" + maskedPan + "\"," +
-            " \"expiry\": \"" + String.format("%02d/%02d", expMm, expYy) + "\"," +
+            " \"expiry\": \"" + String.format(java.util.Locale.ROOT, "%02d/%02d", expMm, expYy) + "\"," +
             " \"transaction_type\": \"" + txTypes[rng.nextInt(txTypes.length)] + "\"," +
             " \"amount\": \"" + String.format(java.util.Locale.US, "%.2f", amount) + "\"," +
             " \"currency\": \"" + currName + "\", \"response_code\": \"00\"," +
@@ -267,7 +267,7 @@ public final class CardPhysicsGen {
         lines.add(dsh);
         lines.add("SALE");
         lines.add("Card  : " + maskedPan);
-        lines.add(String.format("Expiry: %02d/%02d", expMm, expYy));   // MM/YY
+        lines.add(String.format(java.util.Locale.ROOT, "Expiry: %02d/%02d", expMm, expYy));   // MM/YY
         lines.add("Mode  : " + entry);
         if (entry.startsWith("CHIP")) lines.add("AID   : " + aid);   // an AID exists only for chip/contactless
         lines.add(dsh);

@@ -114,7 +114,7 @@ public final class SecurityGen {
         body.append(".Oeu".charAt(rng.nextInt(4)));
         for (int i = 0; i < 30; i++) body.append(BCRYPT_ALPHABET.charAt(rng.nextInt(BCRYPT_ALPHABET.length())));
         body.append(BCRYPT_ALPHABET.charAt(rng.nextInt(16) * 4));
-        return String.format("$2b$%02d$%s", cost, body);
+        return String.format(java.util.Locale.ROOT, "$2b$%02d$%s", cost, body);
     }
 
     // ── CVE ID ────────────────────────────────────────────────────────────────
@@ -183,7 +183,7 @@ public final class SecurityGen {
         StringBuilder fingerprint = new StringBuilder();
         for (int i = 0; i < fpBytes.length; i++) {
             if (i > 0) fingerprint.append(':');
-            fingerprint.append(String.format("%02X", fpBytes[i]));
+            fingerprint.append(String.format(java.util.Locale.ROOT, "%02X", fpBytes[i]));
         }
 
         java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'");
@@ -198,7 +198,7 @@ public final class SecurityGen {
 
     private static String bytesToHexLower(byte[] b) {
         StringBuilder sb = new StringBuilder(b.length * 2);
-        for (byte v : b) sb.append(String.format("%02x", v));
+        for (byte v : b) sb.append(String.format(java.util.Locale.ROOT, "%02x", v));
         return sb.toString();
     }
 
@@ -270,7 +270,7 @@ public final class SecurityGen {
             int end = Math.min(i + 16, raw.length);
             for (int j = i; j < end; j++) {
                 if (j > i) out.append(' ');
-                out.append(String.format("%02x", raw[j]));
+                out.append(String.format(java.util.Locale.ROOT, "%02x", raw[j]));
             }
         }
         return out.toString();

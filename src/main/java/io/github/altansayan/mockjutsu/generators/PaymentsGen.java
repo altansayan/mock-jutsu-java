@@ -73,9 +73,9 @@ public final class PaymentsGen {
         boolean strict = q.equalsIgnoreCase("strict");
         return switch (type) {
             case "swift_mt103"  -> mt103(rng, locale, strict);
-            case "pain001"      -> pain001(rng, strict);
+            case "pain001"      -> pain001(rng, locale, strict);
             case "nacha_ach"    -> nachaAch(rng);
-            case "sepa_mandate" -> sepaMandate(rng, strict);
+            case "sepa_mandate" -> sepaMandate(rng, locale, strict);
             case "fedwire"      -> fedwire(rng);
             default -> throw new UnknownDataTypeException("Unknown payments type '" + type + "'");
         };
@@ -111,7 +111,7 @@ public final class PaymentsGen {
         String loc = locale.toUpperCase(java.util.Locale.ROOT);
         String ccy = SWIFT_CCY.getOrDefault(loc, "USD");
         String date = ZonedDateTime.now(ZoneOffset.UTC).format(DateTimeFormatter.ofPattern("yyMMdd"));
-        String amount = rng.nextInt(100, 10000000) + "," + String.format("%02d", rng.nextInt(100));
+        String amount = rng.nextInt(100, 10000000) + "," + String.format(java.util.Locale.ROOT, "%02d", rng.nextInt(100));
         String ref = truncate("MOCKJ-" + swiftRef(rng), 16);
 
         String[] pool = bicPool(strict);
@@ -143,26 +143,43 @@ public final class PaymentsGen {
 
     // ── ISO 20022 Pain.001 ────────────────────────────────────────────────────
 
+    /** The locale's country if it is a SEPA country, otherwise a random one (TR, US, RU). */
+    private static String sepaCountry(ThreadLocalRandom rng, String locale, String[] others) {
+        return switch (locale) {
+            case "DE", "FR" -> locale;
+            case "UK"       -> "GB";
+            default         -> others[rng.nextInt(others.length)];
+        };
+    }
+
+    /** A mock BIC whose country (characters 5–6) matches the account's country. */
+    private static String bicFor(ThreadLocalRandom rng, String country, String[] pool, String exclude) {
+        java.util.List<String> all   = java.util.Arrays.stream(pool).filter(b -> !b.equals(exclude)).toList();
+        java.util.List<String> match = all.stream().filter(b -> b.startsWith(country, 4)).toList();
+        java.util.List<String> from  = match.isEmpty() ? all : match;
+        return from.get(rng.nextInt(from.size()));
+    }
+
     private static String randomIban(ThreadLocalRandom rng, String country) {
         return Iban.random(rng, country);   // registry BBAN layout + national check digits
     }
 
-    private static String pain001(ThreadLocalRandom rng, boolean strict) {
+    private static String pain001(ThreadLocalRandom rng, String locale, boolean strict) {
         ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
         String msgId = "MOCKJ-PAIN-" + randomHexUpper(rng, 4);
         String endToEndId = "MOCKJ-E2E-" + randomHexUpper(rng, 4);
         String creationDt = now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"));
         String reqExecutionDt = now.plusDays(1).format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
 
-        String debtorCountry = PAIN001_COUNTRIES[rng.nextInt(PAIN001_COUNTRIES.length)];
+        // the debtor is the ordering side, so it follows the requested locale
+        String debtorCountry = sepaCountry(rng, locale, PAIN001_COUNTRIES);
         String creditorCountry = PAIN001_COUNTRIES[rng.nextInt(PAIN001_COUNTRIES.length)];
         String debtorIban = randomIban(rng, debtorCountry);
         String creditorIban = randomIban(rng, creditorCountry);
         String[] pool = bicPool(strict);
-        String debtorBic = pool[rng.nextInt(pool.length)];
-        String creditorBic;
-        do { creditorBic = pool[rng.nextInt(pool.length)]; } while (creditorBic.equals(debtorBic));
-        String amount = rng.nextInt(1, 100000) + "." + String.format("%02d", rng.nextInt(100));
+        String debtorBic = bicFor(rng, debtorCountry, pool, null);
+        String creditorBic = bicFor(rng, creditorCountry, pool, debtorBic);
+        String amount = rng.nextInt(1, 100000) + "." + String.format(java.util.Locale.ROOT, "%02d", rng.nextInt(100));
 
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
             "<Document xmlns=\"urn:iso:std:iso:20022:tech:xsd:pain.001.001.09\">\n" +
@@ -217,7 +234,7 @@ public final class PaymentsGen {
 
     private static String achRouting(ThreadLocalRandom rng) {
         int prefix = ABA_PREFIXES[rng.nextInt(ABA_PREFIXES.length)];
-        String routing8 = String.format("%02d%06d", prefix, rng.nextInt(1000000));
+        String routing8 = String.format(java.util.Locale.ROOT, "%02d%06d", prefix, rng.nextInt(1000000));
         int[] weights = {3, 7, 1, 3, 7, 1, 3, 7};
         int total = 0;
         for (int i = 0; i < 8; i++) total += (routing8.charAt(i) - '0') * weights[i];
@@ -235,12 +252,12 @@ public final class PaymentsGen {
         String secCode = ACH_SEC_CODES[rng.nextInt(ACH_SEC_CODES.length)];
         String companyName = "MOCKJ CORP " + rng.nextInt(10, 100);
         String companyId = "1" + rng.nextInt(100000000, 1000000000);
-        String batchNum = String.format("%07d", rng.nextInt(1, 10000000));
+        String batchNum = String.format(java.util.Locale.ROOT, "%07d", rng.nextInt(1, 10000000));
         int amountCents = rng.nextInt(100, 10000000);
-        String amountStr = String.format("%010d", amountCents);
+        String amountStr = String.format(java.util.Locale.ROOT, "%010d", amountCents);
         String indivName = "MOCKJ USER " + rng.nextInt(100, 1000);
         String indivId = truncate("MOCKJ-" + rng.nextInt(100000, 1000000), 15);
-        String traceNum = odfiRouting.substring(0, 8) + String.format("%08d", rng.nextInt(1, 100000000));
+        String traceNum = odfiRouting.substring(0, 8) + String.format(java.util.Locale.ROOT, "%08d", rng.nextInt(1, 100000000));
         String accountNum = padRight(String.valueOf(rng.nextLong(10000000000L, 100000000000L)), 17);
 
         String entry = "6" + "22" + rdfiRouting + accountNum + amountStr +
@@ -250,7 +267,7 @@ public final class PaymentsGen {
         String addenda = "7" + "05" + addendaInfo + "0001" + traceNum.substring(traceNum.length() - 7);
 
         long rdfiFirst8 = Long.parseLong(rdfiRouting.substring(0, 8));
-        String hashTotal = String.format("%010d", rdfiFirst8 % 10000000000L);
+        String hashTotal = String.format(java.util.Locale.ROOT, "%010d", rdfiFirst8 % 10000000000L);
 
         String dest = padRight(" " + odfiRouting, 10);
         String origin = padRight(truncate(companyId, 10), 10);
@@ -261,7 +278,7 @@ public final class PaymentsGen {
             padRight(truncate(companyId, 10), 10) + secCode + "PAYMENT   " + " ".repeat(6) +
             fileDate + " ".repeat(3) + "1" + odfiRouting.substring(0, 8) + batchNum;
 
-        String amountCents12 = String.format("%012d", amountCents);
+        String amountCents12 = String.format(java.util.Locale.ROOT, "%012d", amountCents);
         // Nacha Appendix One: field 5 = total DEBIT amount, field 6 = total CREDIT amount.
         // The single entry is a credit (code 22), so the debit total is zero.
         String batchControl = "8" + "200" + "000002" + hashTotal + "0".repeat(12) + amountCents12 +
@@ -290,18 +307,18 @@ public final class PaymentsGen {
         return country + FinancialGen.ibanCheckDigits(country, natId.toString()) + "ZZZ" + natId;
     }
 
-    private static String sepaMandate(ThreadLocalRandom rng, boolean strict) {
+    private static String sepaMandate(ThreadLocalRandom rng, String locale, boolean strict) {
         ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
         String msgId = "MOCKJ-SDD-" + randomHexUpper(rng, 4);
         String mandateRef = "UMR-MOCKJ-" + randomHexUpper(rng, 4);
         String creationDt = now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"));
 
-        String country = SEPA_COUNTRIES[rng.nextInt(SEPA_COUNTRIES.length)];
+        String country = sepaCountry(rng, locale, SEPA_COUNTRIES);
         String debtorIban = randomIban(rng, country);
         String[] pool = bicPool(strict);
-        String debtorBic = pool[rng.nextInt(pool.length)];
+        String debtorBic = bicFor(rng, country, pool, null);
         String creditorId = sepaCreditorId(rng, country);
-        String amount = rng.nextInt(10, 5001) + "." + String.format("%02d", rng.nextInt(100));
+        String amount = rng.nextInt(10, 5001) + "." + String.format(java.util.Locale.ROOT, "%02d", rng.nextInt(100));
 
         String reqColltnDt = now.plusDays(5).format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
         String todayDate = now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
@@ -334,7 +351,7 @@ public final class PaymentsGen {
             "        <Id><IBAN>" + randomIban(rng, country) + "</IBAN></Id>\n" +
             "      </CdtrAcct>\n" +
             "      <CdtrAgt>\n" +
-            "        <FinInstnId><BICFI>" + pool[rng.nextInt(pool.length)] + "</BICFI></FinInstnId>\n" +
+            "        <FinInstnId><BICFI>" + bicFor(rng, country, pool, null) + "</BICFI></FinInstnId>\n" +
             "      </CdtrAgt>\n" +
             "      <CdtrSchmeId>\n" +
             "        <Id><PrvtId><Othr><Id>" + creditorId + "</Id><SchmeNm><Prtry>SEPA</Prtry></SchmeNm></Othr></PrvtId></Id>\n" +
@@ -370,11 +387,11 @@ public final class PaymentsGen {
     private static String fedwire(ThreadLocalRandom rng) {
         String date = ZonedDateTime.now(ZoneOffset.UTC).format(DateTimeFormatter.ofPattern("yyyyMMdd"));
         String senderRef = truncate("MOCKJ-" + swiftRef(rng), 16);
-        String frbLineId = String.format("%08d", rng.nextInt(10000000, 100000000));
-        String sequence = String.format("%06d", rng.nextInt(100000, 1000000));
+        String frbLineId = String.format(java.util.Locale.ROOT, "%08d", rng.nextInt(10000000, 100000000));
+        String sequence = String.format(java.util.Locale.ROOT, "%06d", rng.nextInt(100000, 1000000));
         String imad = date + frbLineId + sequence;
         int amountCents = rng.nextInt(1, 100000000);
-        String amountStr = String.format("%012d", amountCents);
+        String amountStr = String.format(java.util.Locale.ROOT, "%012d", amountCents);
         String senderRouting = achRouting(rng);
         String receiverRouting = achRouting(rng);
         String typeCode = FEDWIRE_TYPE_CODES[rng.nextInt(FEDWIRE_TYPE_CODES.length)];

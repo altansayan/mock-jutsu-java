@@ -57,13 +57,13 @@ public enum AccountType {
 
     /**
      * Parses a string to the corresponding enum constant, case-insensitive.
-     * Falls back to {@link #CHECKING} if unrecognised.
+     * {@code null} or blank gives {@link #CHECKING}; an unknown value throws InvalidParameterException.
      */
-    public static AccountType of(String s) {
-        if (s == null || s.isBlank()) return CHECKING;
-        for (AccountType t : values()) {
-            if (t.value.equalsIgnoreCase(s.trim()) || t.name().equalsIgnoreCase(s.trim())) return t;
+    public static AccountType of(String value) {
+        if (value == null || value.isBlank()) return CHECKING;
+        for (AccountType v : values()) {
+            if (v.value.equalsIgnoreCase(value.trim()) || v.name().equalsIgnoreCase(value.trim())) return v;
         }
-        return CHECKING;
+        throw new io.github.altansayan.mockjutsu.InvalidParameterException("Unknown account type '" + value + "'. Supported: " + java.util.Arrays.toString(values()));
     }
 }

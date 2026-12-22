@@ -104,7 +104,7 @@ public final class EventSourcingGen {
 
     private static String formatTs(java.time.ZonedDateTime ts, ThreadLocalRandom rng) {
         String base = ts.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"));
-        return base + "." + String.format("%03d", rng.nextInt(1000)) + "Z";
+        return base + "." + String.format(java.util.Locale.ROOT, "%03d", rng.nextInt(1000)) + "Z";
     }
 
     private static String nextState(ThreadLocalRandom rng, String current) {

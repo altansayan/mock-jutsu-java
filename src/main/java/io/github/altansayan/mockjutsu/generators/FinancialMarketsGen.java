@@ -243,7 +243,7 @@ public final class FinancialMarketsGen {
         for (int i = 0; i < numStr.length(); i++) {
             mod = (mod * 10 + (numStr.charAt(i) - '0')) % 97;
         }
-        return String.format("%02d", 98 - mod);
+        return String.format(java.util.Locale.ROOT, "%02d", 98 - mod);
     }
 
     // ── FIX 4.4 New Order Single (MsgType=D) ─────────────────────────────────
@@ -289,7 +289,7 @@ public final class FinancialMarketsGen {
         for (int i = 0; i < beforeChecksum.length(); i++) checksum += beforeChecksum.charAt(i);
         checksum %= 256;
 
-        return beforeChecksum + "10=" + String.format("%03d", checksum) + SOH;
+        return beforeChecksum + "10=" + String.format(java.util.Locale.ROOT, "%03d", checksum) + SOH;
     }
 
     // ── PSD2 / Open Banking JWS ───────────────────────────────────────────────
@@ -352,7 +352,7 @@ public final class FinancialMarketsGen {
 
     private static String creditorId(ThreadLocalRandom rng, String locale) {
         if ("UK".equals(locale)) {
-            String sort = String.format("%02d-%02d-%02d",
+            String sort = String.format(java.util.Locale.ROOT, "%02d-%02d-%02d",
                 rng.nextInt(10, 100), rng.nextInt(10, 100), rng.nextInt(10, 100));
             String acct = String.valueOf(rng.nextInt(10000000, 100000000));
             return sort + acct;
@@ -407,7 +407,7 @@ public final class FinancialMarketsGen {
             for (int i = 0; i < 6; i++) sb.append(wkn.charAt(rng.nextInt(wkn.length())));
             return sb.toString();
         }
-        if ("FR".equals(locale)) return String.format("%06d", rng.nextInt(1_000_000));   // SICOVAM code
+        if ("FR".equals(locale)) return String.format(java.util.Locale.ROOT, "%06d", rng.nextInt(1_000_000));   // SICOVAM code
         if ("RU".equals(locale)) {
             String a = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ";
             StringBuilder sb = new StringBuilder("000A");
@@ -468,7 +468,7 @@ public final class FinancialMarketsGen {
         String expiryStr = expiry.format(java.time.format.DateTimeFormatter.ofPattern("yyMMdd"));
         char cp = rng.nextBoolean() ? 'C' : 'P';
         int strike = rng.nextInt(500, 50001) * 100;
-        return String.format("%s%s%c%08d", ticker, expiryStr, cp, strike);
+        return String.format(java.util.Locale.ROOT, "%s%s%c%08d", ticker, expiryStr, cp, strike);
     }
 
     // ── Settlement Date — T+1/T+2/T+3 weighted, weekends skipped ────────────

@@ -174,13 +174,13 @@ public final class CommerceGen {
         int day   = java.time.LocalDate.now().getDayOfMonth();
         int n     = 1 + rng.nextInt(999999);
         return switch (locale) {
-            case "TR" -> String.format("INV-%d-%06d", year, n);
-            case "US" -> String.format("INV-%d%02d%02d-%04d", year, month, day, rng.nextInt(10000));
-            case "UK" -> String.format("INV/%d/%06d", year, n);
-            case "DE" -> String.format("RE-%d/%05d", year, rng.nextInt(100000));
-            case "FR" -> String.format("FACT-%d-%06d", year, n);
-            case "RU" -> String.format("СФ-%d-%06d", year, n);
-            default   -> String.format("INV-%d-%06d", year, n);
+            case "TR" -> String.format(java.util.Locale.ROOT, "INV-%d-%06d", year, n);
+            case "US" -> String.format(java.util.Locale.ROOT, "INV-%d%02d%02d-%04d", year, month, day, rng.nextInt(10000));
+            case "UK" -> String.format(java.util.Locale.ROOT, "INV/%d/%06d", year, n);
+            case "DE" -> String.format(java.util.Locale.ROOT, "RE-%d/%05d", year, rng.nextInt(100000));
+            case "FR" -> String.format(java.util.Locale.ROOT, "FACT-%d-%06d", year, n);
+            case "RU" -> String.format(java.util.Locale.ROOT, "СФ-%d-%06d", year, n);
+            default   -> String.format(java.util.Locale.ROOT, "INV-%d-%06d", year, n);
         };
     }
 
