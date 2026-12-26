@@ -190,6 +190,8 @@ MockJutsu.generate("cardnum", "TR", "xyz");        // → InvalidParameterExcept
 MockJutsu.generate("cardnumber", "TR");            // → UnknownDataTypeException
 ```
 
+> 💬 **Using Mock Jutsu at work?** I'd love to hear about it. [Open an issue](https://github.com/altansayan/mock-jutsu-api/issues/new?title=How%20we%20use%20Mock%20Jutsu) and tell me your use case. No company name needed.
+
 ---
 
 ## Supported Types (390+)
